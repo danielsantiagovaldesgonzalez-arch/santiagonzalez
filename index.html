@@ -201,7 +201,7 @@ html.intro-on .fab{display:none}
 /* 3D */
 .gl{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .8s;z-index:0}
 .gl3d .gl{opacity:1}
-@media (max-width:760px){.gl{bottom:auto;height:100%;transition:opacity .8s,height .7s cubic-bezier(.6,0,.2,1)}.stage.split .gl{height:52%}}
+@media (max-width:760px){.gl{bottom:auto;height:100%}}
 .gl3d .sc{visibility:hidden}.gl3d .inside{display:none}
 .gl3d .street{pointer-events:none}.gl3d .nav{pointer-events:auto}
 .street{z-index:1}.labels{z-index:5}
@@ -582,6 +582,8 @@ function brickDraw(base, mortar) {
         g.fillStyle = shade(base, (v - .5) * .22);
         g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
         g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, 3);
+        g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(c * bw + off + 2, r * bh + bh - 5, bw - 4, 3);
+        for (let k = 0; k < 6; k++) { const u = Math.abs(Math.sin(r * 3.1 + c * 7.7 + k * 1.3) * 999) % 1; g.fillStyle = `rgba(${u > .5 ? '255,220,190' : '40,20,10'},.12)`; g.fillRect(c * bw + off + 4 + u * (bw - 10), r * bh + 4 + ((u * 7) % 1) * (bh - 9), 2, 2); }
       }
     }
   };
@@ -591,8 +593,37 @@ const brickCache = {};
 function brickMat(kind, w, h) {
   if (!brickCache[kind]) brickCache[kind] = tex(256, 192, BRICK[kind]);
   const t = brickCache[kind].clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 1.0, h / .7);
-  return std('#ffffff', { map: t });
+  return std('#ffffff', { map: t, bumpMap: t, bumpScale: 1.6 });
 }
+// pañete (repello) con grano: para la fachada y los vecinos
+const stuccoTex = tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) { const v = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1; g.fillStyle = v > .5 ? `rgba(255,255,255,${(v - .5) * .5})` : `rgba(80,64,50,${.05 + v * .08})`; g.fillRect((i * 53) % w, (i * 97 + i % 13) % h, 2 + i % 3, 2); }
+});
+function stuccoMat(w, h, color) {
+  const t = stuccoTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / 1.5, h / 1.5);
+  return std(color, { map: t, bumpMap: t, bumpScale: .6 });
+}
+// zócalo de baldosín, como en las fachadas de barrio
+const zocTex = tex(128, 128, (g, w, h) => {
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { g.fillStyle = (r + c) % 2 ? '#7A2E24' : '#9C4A36'; g.fillRect(c * 32, r * 32, 32, 32); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(c * 32 + 2, r * 32 + 2, 20, 2); }
+  g.strokeStyle = 'rgba(30,20,18,.6)'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, h); g.moveTo(0, i * 32); g.lineTo(w, i * 32); g.stroke(); }
+});
+function zocMat(w, h) { const t = zocTex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / .6, h / .6); return std('#ffffff', { map: t, roughness: .4 }); }
+// ventanas: prendida con cortinas y lámpara / apagada con reflejo
+const winLitT = tex(256, 220, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#FFD79A'); gr.addColorStop(1, '#E59A4E'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(120,60,30,.35)'; g.fillRect(w * .52, h * .55, w * .26, h * .45); g.fillRect(w * .2, h * .7, w * .2, h * .06);
+  g.strokeStyle = 'rgba(60,30,20,.6)'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * .62, 0); g.lineTo(w * .62, h * .22); g.stroke();
+  g.fillStyle = '#FFF4D8'; g.beginPath(); g.arc(w * .62, h * .27, 14, 0, 7); g.fill();
+  [[0, 1], [w, -1]].forEach(([x0, d]) => { for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#C8402E' : '#A8301F'; g.beginPath(); g.moveTo(x0 + d * i * 9, 0); g.lineTo(x0 + d * (i * 9 + 9), 0); g.lineTo(x0 + d * (i * 7 + 14), h); g.lineTo(x0 + d * i * 7, h); g.fill(); } });
+  g.fillStyle = '#8A2A1C'; g.fillRect(0, 0, w, 10);
+});
+const winDarkT = tex(256, 220, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#3A3E58'); gr.addColorStop(1, '#1C1D2A'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(200,210,255,.12)'; g.beginPath(); g.moveTo(w * .15, 0); g.lineTo(w * .4, 0); g.lineTo(w * .1, h); g.lineTo(-w * .15, h); g.fill();
+  g.fillStyle = 'rgba(230,220,200,.25)'; g.fillRect(w * .78, 0, w * .22, h); g.fillStyle = 'rgba(0,0,0,.2)'; for (let i = 0; i < 4; i++) g.fillRect(w * .8 + i * 12, 0, 3, h);
+});
 const shutterTex = tex(64, 64, (g, w, h) => {
   g.fillStyle = '#9A98A0'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 8) { g.fillStyle = '#7C7A83'; g.fillRect(0, y + 5, w, 3); g.fillStyle = '#B2B0B8'; g.fillRect(0, y, w, 1); }
@@ -606,9 +637,14 @@ const floorTex = tex(256, 256, (g, w, h) => {
   g.fillStyle = '#C9A06E'; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#C29766' : '#CFA876'; g.fillRect(0, i * 32, w, 31); g.fillStyle = 'rgba(80,45,20,.25)'; g.fillRect(0, i * 32 + 31, w, 1); g.fillRect((i * 97) % w, i * 32, 1, 32); }
 }, [6, 6]);
-const tileTex = tex(128, 128, (g, w, h) => {
-  g.fillStyle = '#5E5A63'; g.fillRect(0, 0, w, h); g.fillStyle = '#4C4851'; g.fillRect(0, 0, w, 3); g.fillRect(0, 0, 3, h);
-}, [40, 2]);
+const tileTex = tex(256, 256, (g, w, h) => {
+  g.fillStyle = '#4C4851'; g.fillRect(0, 0, w, h);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) {
+    const v = Math.abs(Math.sin(r * 9.1 + c * 4.7) * 999) % 1; g.fillStyle = shade('#67626C', (v - .5) * .16); g.fillRect(c * 64 + 2, r * 64 + 2, 60, 60);
+    for (let k = 0; k < 30; k++) { const u = Math.abs(Math.sin(r * 5 + c * 11 + k * 2.3) * 9999) % 1; g.fillStyle = `rgba(${u > .5 ? '255,255,255' : '0,0,0'},.07)`; g.fillRect(c * 64 + 4 + u * 54, r * 64 + 4 + ((u * 13) % 1) * 54, 2, 2); }
+  }
+  g.strokeStyle = 'rgba(30,28,34,.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(140, 70); g.lineTo(160, 96); g.lineTo(150, 124); g.stroke();
+}, [60, 1.3]);
 
 /* ---------- textos y pantallas ---------- */
 function signDraw(g, w, h) {
@@ -735,6 +771,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.A
 renderer.shadowMap.enabled = !coarse; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; let shadowsBaked = false;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog('#2E2839', 28, 80);
+const NIGHT = true; // escena de noche (si se pone false, queda de día)
 const camera = new THREE.PerspectiveCamera(46, 1, .03, 220);
 scene.add(camera);
 
@@ -762,44 +799,146 @@ plane(120, 30, basic({ map: mtT, transparent: true, fog: false }), 0, 10, -45);
 // suelo
 box(120, .15, 2.6, std('#ffffff', { map: tileTex }), 0, -.075, 1.3);
 box(120, .18, .18, std('#7A7480'), 0, -.06, 2.6);
-box(120, .1, 40, std('#2A2830'), 0, -.2, 22.6);
+box(120, .1, 40, std('#ffffff', { map: tex(256, 256, (g, w, h) => { g.fillStyle = '#2C2A33'; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { const v = Math.abs(Math.sin(i * 7.31) * 9999) % 1; g.fillStyle = `rgba(${v > .5 ? '180,175,190' : '0,0,0'},${.05 + v * .07})`; g.fillRect((i * 37) % w, (i * 113 + i % 7) % h, 2, 2); } }, [40, 13]), roughness: .75 }), 0, -.2, 22.6);
 
 /* ---------- vecinos ---------- */
 const wallSide = std('#3A3238');
-function neighbor(x0, x1, h, ground, kind, wins) {
+function neighbor(x0, x1, h, ground, kind, wins, name, open, awn = R) {
   const w = x1 - x0, cx = (x0 + x1) / 2, up = h - 3.4;
   const g = new THREE.Group(); scene.add(g);
   box(w, up, 6, [wallSide, wallSide, wallSide, wallSide, brickMat(kind, w, up), wallSide], cx, 3.4 + up / 2, -3, g);
-  box(w, 3.4, 6, [wallSide, wallSide, wallSide, wallSide, std(ground), wallSide], cx, 1.7, -3, g);
+  box(w, 3.4, 6, [wallSide, wallSide, wallSide, wallSide, stuccoMat(w, 3.4, ground), wallSide], cx, 1.7, -3, g);
   box(w + .12, .22, .4, std('#2A252C'), cx, h + .11, -.1, g);
   box(w * .8, .62, .1, std(shade(ground, -.18)), cx, 2.95, .05, g);
-  plane(w * .8, 2.45, shutterMat(w * .8, 2.45), cx, 1.23, .02, g);
+  if (typeof name === 'function') {
+    const sw = w * .78, TW = 1024, TH = Math.round(TW * .58 / sw), st = tex(TW, TH, name);
+    plane(sw, .58, NIGHT ? basic({ map: st }) : std('#ffffff', { map: st, emissive: '#ffffff', emissiveMap: st, emissiveIntensity: .35, roughness: .5 }), cx, 2.95, .102, g);
+  }
+  if (open) {
+    // tienda abierta: la persiana está recogida y se ve todo lo de adentro
+    const iw = w * .8, it = tex(512, Math.round(512 * 2.45 / iw), open);
+    plane(iw, 2.45, NIGHT ? basic({ map: it, color: '#F2E2C8' }) : std('#ffffff', { map: it, emissive: '#ffffff', emissiveMap: it, emissiveIntensity: .3 }), cx, 1.23, .015, g);
+    g.userData.glow = [cx, 1.0, .3, w];
+    [-1, 1].forEach(k => box(.08, 2.45, .1, std('#3A3540'), cx + k * iw / 2, 1.23, .05, g));
+    // toldo de rayas del color del vecino
+    const aT = tex(256, 64, (c, W2, H2) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#F4EFE6' : awn; c.fillRect(i * 32, 0, 32, H2); } });
+    aT.wrapS = THREE.RepeatWrapping; aT.repeat.set(iw / 1.2, 1);
+    const aw = plane(iw + .1, .95, std('#ffffff', { map: aT, side: THREE.DoubleSide, roughness: .8 }), cx, 2.25, .42, g); aw.rotation.x = -1.15;
+    box(iw + .1, .14, .02, std(awn), cx, 2.0, .86, g);
+  } else plane(w * .8, 2.45, shutterMat(w * .8, 2.45), cx, 1.23, .02, g);
   box(w * .82, .26, .3, std('#5E5A63', { roughness: .6, metalness: .2 }), cx, 2.5, .15, g);
   box(w * .8, .08, .06, std('#4A4650'), cx, .04, .05, g);
   wins.forEach(([x, lit]) => {
     box(1.25, 1.0, .1, std('#B8B0A6'), x, 3.4 + up * .5, .03, g);
-    plane(1.05, .82, lit ? basic({ color: '#F0B866' }) : std('#2A2A38', { roughness: .3 }), x, 3.4 + up * .5, .09, g);
+    plane(1.05, .82, lit ? basic({ map: winLitT }) : std('#ffffff', { map: winDarkT, roughness: .2 }), x, 3.4 + up * .5, .09, g);
     box(1.45, .1, .2, std('#B8B0A6'), x, 3.4 + up * .5 - .56, .1, g);
     for (let i = -1; i <= 1; i++) box(.04, .82, .03, std('#1B191F'), x + i * .32, 3.4 + up * .5, .1, g);
   });
+  return g;
 }
-neighbor(-14, -7.2, 6.4, '#5C8F89', 'd', [[-12.2, 0], [-9, 1]]);
-neighbor(-7.2, -3.25, 5.6, '#6E8A7A', 'r', [[-5.2, 0]]);
-neighbor(3.25, 8.2, 6.0, '#C9A15A', 'd', [[4.9, 0], [6.9, 1]]);
-neighbor(8.2, 14, 5.2, '#8E9AAE', 'r', [[11.1, 0]]);
+// interiores de las tiendas vecinas (dibujados)
+function shelves(c, w, h, wall, rows, item) {
+  c.fillStyle = wall; c.fillRect(0, 0, w, h);
+  const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,.18)'); gr.addColorStop(.25, 'rgba(0,0,0,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+  for (let r = 0; r < rows; r++) { const y = h * (.1 + r * .52 / rows), sh = h * .52 / rows; c.fillStyle = 'rgba(70,50,40,.55)'; c.fillRect(0, y + sh - 6, w, 6); let x = 10; let i = 0; while (x < w - 10) { x += item(c, x, y + sh - 6, sh, r, i++) + 4; } }
+  c.fillStyle = '#B9A58C'; c.fillRect(0, h * .84, w, h * .16); c.fillStyle = 'rgba(0,0,0,.15)'; for (let x = 0; x < w; x += 40) c.fillRect(x, h * .84, 2, h * .16);
+}
+const counter = (c, w, h, col, glass) => { c.fillStyle = col; c.fillRect(w * .12, h * .66, w * .76, h * .2); if (glass) { c.fillStyle = 'rgba(210,235,245,.55)'; c.fillRect(w * .14, h * .62, w * .72, h * .1); } c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(w * .12, h * .66, w * .76, 4); };
+const clerk = (c, x, y, s, shirt) => { c.fillStyle = shirt; rr(c, x - s * .5, y - s * .9, s, s, s * .3); c.fill(); c.fillStyle = '#8A5A3C'; c.beginPath(); c.arc(x, y - s * 1.2, s * .3, 0, 7); c.fill(); c.fillStyle = '#2A1C14'; c.beginPath(); c.arc(x, y - s * 1.28, s * .3, Math.PI, 0); c.fill(); };
+function inPanaderia(c, w, h) {
+  shelves(c, w, h, '#F3E2C4', 2, (c, x, y, sh, r) => { c.fillStyle = r ? '#E0A85E' : '#C47E3C'; c.beginPath(); c.ellipse(x + 14, y - sh * .22, 14, sh * .2, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(x + 6, y - sh * .32, 12, 3); return 28; });
+  clerk(c, w * .5, h * .66, 40, '#F7F3EA'); c.fillStyle = '#F7F3EA'; c.fillRect(w * .5 - 14, h * .66 - 86, 28, 14);
+  counter(c, w, h, '#6A3E1E', true); for (let i = 0; i < 12; i++) { c.fillStyle = i % 2 ? '#E8B56A' : '#C9843E'; c.beginPath(); c.ellipse(w * .17 + i * w * .055, h * .675, 12, 7, 0, 0, 7); c.fill(); }
+}
+function inDrogueria(c, w, h) {
+  const cols = ['#17844A', '#2F6F9A', '#E2493A', '#F2D27A', '#8E9AAE', '#C8281C', '#FFFFFF'];
+  shelves(c, w, h, '#EEF3F1', 4, (c, x, y, sh, r, i) => { const bw = 12 + (i * 7) % 12, bh = sh * (.45 + ((i * 13) % 5) * .08); c.fillStyle = cols[(i + r * 3) % cols.length]; c.fillRect(x, y - bh, bw, bh); c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(x + 2, y - bh * .7, bw - 4, 3); return bw; });
+  c.fillStyle = '#17844A'; c.fillRect(w * .44, h * .06, w * .12, 10); c.fillRect(w * .5 - 5, h * .06 - (w * .06 - 5), 10, w * .12);
+  clerk(c, w * .62, h * .66, 40, '#FFFFFF'); counter(c, w, h, '#E9EEF0', true);
+}
+function inFerreteria(c, w, h) {
+  c.fillStyle = '#D9CFBE'; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 14; y < h * .55; y += 18) for (let x = 10; x < w; x += 18) c.fillRect(x, y, 3, 3);
+  const tools = (x, y, k) => { c.save(); c.translate(x, y); c.fillStyle = '#6A6E76'; c.strokeStyle = '#6A6E76'; c.lineWidth = 6;
+    if (k === 0) { c.fillStyle = '#A0522D'; c.fillRect(-3, 0, 6, 46); c.fillStyle = '#5A5E66'; c.fillRect(-14, -6, 28, 10); }
+    else if (k === 1) { c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 44); c.stroke(); c.beginPath(); c.arc(0, -4, 8, 0, 7); c.stroke(); }
+    else if (k === 2) { c.fillStyle = '#E2493A'; c.fillRect(-4, 18, 8, 28); c.fillStyle = '#9CA0A8'; c.fillRect(-2, -4, 4, 24); }
+    else { c.fillStyle = '#F2C230'; rr(c, -14, 0, 28, 20, 4); c.fill(); c.fillStyle = '#333'; c.fillRect(-4, 20, 8, 22); }
+    c.restore(); };
+  for (let i = 0; i < 14; i++) tools(26 + i * (w - 40) / 14, h * .1 + (i % 2) * h * .2, i % 4);
+  c.fillStyle = 'rgba(70,50,40,.55)'; c.fillRect(0, h * .56, w, 6);
+  for (let i = 0; i < 10; i++) { c.fillStyle = ['#C8281C', '#2F6F9A', '#F2F2F2', '#3A7A3A', '#F2D27A'][i % 5]; rr(c, 14 + i * (w - 30) / 10, h * .44, 34, h * .12, 4); c.fill(); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(14 + i * (w - 30) / 10, h * .44, 34, 5); }
+  c.fillStyle = '#B9A58C'; c.fillRect(0, h * .84, w, h * .16);
+  clerk(c, w * .35, h * .66, 40, '#2F4A6A'); counter(c, w, h, '#7A5034', false);
+}
+function inMiscelanea(c, w, h) {
+  const cols = ['#C8281C', '#F2D27A', '#E0A23A', '#2F6F9A', '#E8A0A8', '#3A7A3A', '#7A3A8A'];
+  shelves(c, w, h, '#F6E8CC', 3, (c, x, y, sh, r, i) => { const bw = 16 + (i * 5) % 10, bh = sh * .7; c.fillStyle = cols[(i * 3 + r) % cols.length]; rr(c, x, y - bh, bw, bh, 5); c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(x + bw / 2, y - bh * .55, bw * .22, 0, 7); c.fill(); return bw; });
+  for (let i = 0; i < 9; i++) { c.fillStyle = cols[i % cols.length]; c.beginPath(); c.moveTo(20 + i * w / 9, 0); c.lineTo(36 + i * w / 9, 0); c.lineTo(28 + i * w / 9, 18); c.fill(); }
+  clerk(c, w * .7, h * .66, 40, '#E2493A'); counter(c, w, h, '#2F6F9A', false);
+  [.2, .3, .4].forEach((x, i) => { c.fillStyle = 'rgba(220,240,250,.6)'; rr(c, w * x, h * .56, 30, 40, 6); c.fill(); c.fillStyle = cols[i]; for (let k = 0; k < 5; k++) { c.beginPath(); c.arc(w * x + 8 + (k % 3) * 7, h * .56 + 32 - Math.floor(k / 3) * 8, 4, 0, 7); c.fill(); } });
+}
+function signFerreteria(c, w, h) {
+  c.fillStyle = '#23303A'; c.fillRect(0, 0, w, h); c.fillStyle = '#F2C230'; c.fillRect(0, h - h * .16, w, h * .16);
+  for (let x = -20; x < w; x += 40) { c.fillStyle = '#23303A'; c.beginPath(); c.moveTo(x, h); c.lineTo(x + 20, h - h * .16); c.lineTo(x + 34, h - h * .16); c.lineTo(x + 14, h); c.fill(); }
+  c.save(); c.translate(h * .55, h * .42); c.rotate(-.6); c.fillStyle = '#F2C230'; c.fillRect(-6, -h * .05, 12, h * .4); c.fillRect(-h * .16, -h * .12, h * .32, h * .12); c.restore();
+  c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#F2C230'; c.font = `900 ${Math.round(h * .52)}px ${HS}`; c.save(); c.translate(h * 1.05, h * .4); c.scale(1.4, 1); c.fillText('FERRETERÍA', 0, 0); c.restore();
+  c.fillStyle = '#E9EEF0'; c.font = `700 ${Math.round(h * .15)}px ${BT}`; c.fillText('El Tornillo', h * 1.08, h * .72);
+}
+function signMiscelanea(c, w, h) {
+  c.fillStyle = '#2F6F9A'; c.fillRect(0, 0, w, h);
+  const cols = ['#C8281C', '#F2D27A', '#E0A23A', '#E8A0A8', '#3A7A3A'];
+  for (let i = 0; i < 28; i++) { c.fillStyle = cols[i % cols.length]; c.beginPath(); c.arc(16 + i * (w - 30) / 27, 12, 7, 0, 7); c.fill(); c.beginPath(); c.arc(16 + i * (w - 30) / 27, h - 12, 7, 0, 7); c.fill(); }
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#FFFFFF'; c.font = `900 ${Math.round(h * .5)}px ${HS}`; c.save(); c.translate(w / 2, h * .45); c.scale(1.4, 1); c.fillText('MISCELÁNEA', 0, 0); c.restore();
+  c.fillStyle = '#F2D27A'; c.font = `italic 700 ${Math.round(h * .15)}px ${BT}`; c.fillText('Doña Rosa · Papelería y regalos', w / 2, h * .77);
+}
+// letreros de los vecinos
+function signPanaderia(c, w, h) {
+  c.fillStyle = '#5A3418'; c.fillRect(0, 0, w, h);
+  const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#FBF0D8'); gr.addColorStop(1, '#F0DDB6'); c.fillStyle = gr; rr(c, 10, 10, w - 20, h - 20, 14); c.fill();
+  c.strokeStyle = '#C8281C'; c.lineWidth = 3; rr(c, 22, 22, w - 44, h - 44, 10); c.stroke();
+  const wheat = (x, y, s, dir) => { c.save(); c.translate(x, y); c.scale(s * dir, s); c.strokeStyle = '#B9802F'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 60); c.quadraticCurveTo(4, 10, 14, -40); c.stroke(); c.fillStyle = '#D9A548';
+    for (let i = 0; i < 6; i++) { const t = i / 6, px = 2 + t * 11, py = 40 - t * 80; [-1, 1].forEach(k => { c.save(); c.translate(px, py); c.rotate(k * .55 + .15); c.beginPath(); c.ellipse(k * 9, 0, 10, 5, 0, 0, 7); c.fill(); c.restore(); }); }
+    c.beginPath(); c.ellipse(16, -48, 6, 10, .25, 0, 7); c.fill(); c.restore(); };
+  wheat(95, h / 2, h / 150, 1); wheat(w - 95, h / 2, h / 150, -1);
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#C8281C'; c.font = `800 ${Math.round(h * .2)}px ${HS}`; c.fillText('PANADERÍA  ·  PASTELERÍA', w / 2, h * .24);
+  c.fillStyle = '#4A2812'; c.font = `900 ${Math.round(h * .58)}px ${HS}`; c.save(); c.translate(w / 2, h * .62); c.scale(1.35, 1); c.fillText('LA ESPIGA', 0, 0); c.restore();
+  
+}
+function signDrogueria(c, w, h) {
+  c.fillStyle = '#E9EEF0'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#F2F5F3'; c.fillRect(8, 8, w - 16, h - 16);
+  c.fillStyle = '#17844A'; c.fillRect(8, h - 8 - h * .2, w - 16, h * .2);
+  const cx = h * .62, cy = h * .42, r = h * .3;
+  c.fillStyle = '#17844A'; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.fill();
+  c.fillStyle = '#FFFFFF'; const a = r * .3, b = r * .72; c.fillRect(cx - a, cy - b, a * 2, b * 2); c.fillRect(cx - b, cy - a, b * 2, a * 2);
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  c.fillStyle = '#17844A'; c.font = `900 ${Math.round(h * .5)}px ${HS}`; c.save(); c.translate(h * 1.1, h * .36); c.scale(1.5, 1); c.fillText('DROGUERÍA', 0, 0); c.restore();
+  c.fillStyle = '#3A4A44'; c.font = `italic 700 ${Math.round(h * .17)}px ${BT}`; c.fillText('Salud y Vida', h * 1.12, h * .67);
+  c.fillStyle = '#FFFFFF'; c.textAlign = 'center'; c.font = `800 ${Math.round(h * .15)}px ${HS}`; c.fillText('DOMICILIOS  ·  ABIERTO 24 HORAS', w / 2, h - 8 - h * .1);
+}
+const NB = [
+  neighbor(-14, -7.2, 6.4, '#5C8F89', 'd', [[-12.2, 0], [-9, 1]], signFerreteria, inFerreteria, '#2A3A46'),
+  neighbor(-7.2, -3.25, 5.6, '#6E8A7A', 'r', [[-5.2, 1]], signPanaderia, inPanaderia, '#8A4E26'),
+  neighbor(3.25, 8.2, 6.0, '#C9A15A', 'd', [[4.9, 0], [6.9, 1]], signDrogueria, inDrogueria, '#17844A'),
+  neighbor(8.2, 14, 5.2, '#8E9AAE', 'r', [[11.1, 0]], signMiscelanea, inMiscelanea, '#2F6F9A')
+];
 
 /* ---------- local central ---------- */
 const shop = new THREE.Group(); scene.add(shop);
 const stucco = std('#EDE6DA'), side = std('#D9CFBF');
 box(6.5, 3.1, 6.2, [side, side, side, side, brickMat('r', 6.5, 3.1), side], 0, 6.15, -3.1, shop);
-box(.8, 4.6, .32, std('#E6DDCF'), -2.85, 2.3, -.16, shop);
-box(.8, 4.6, .32, std('#E6DDCF'), 2.85, 2.3, -.16, shop);
-box(4.9, 1.7, .32, std('#E6DDCF'), 0, 3.75, -.16, shop);
+box(.8, 4.6, .32, stuccoMat(.8, 4.6, '#ECE3D4'), -2.85, 2.3, -.16, shop);
+box(.8, 4.6, .32, stuccoMat(.8, 4.6, '#ECE3D4'), 2.85, 2.3, -.16, shop);
+box(4.9, 1.7, .32, stuccoMat(4.9, 1.7, '#ECE3D4'), 0, 3.75, -.16, shop);
+[-2.85, 2.85].forEach(x => box(.84, .62, .36, zocMat(.84, .62), x, .31, -.16, shop));
+box(6.64, .16, .48, std('#D8CDBB'), 0, 4.66, -.1, shop); box(6.56, .06, .4, std('#C9BCA8'), 0, 4.55, -.1, shop);
 box(6.7, .26, .5, std('#2A252C'), 0, 7.83, -.12, shop);
 // ventanas de arriba con balcón y matas
 function upWin(x, lit) {
   box(1.45, 1.35, .12, std('#BDB5AA'), x, 6.05, .04, shop);
-  plane(1.2, 1.1, lit ? basic({ color: '#F4C277' }) : std('#2B2D3C', { roughness: .25 }), x, 6.05, .11, shop);
+  plane(1.2, 1.1, lit ? basic({ map: winLitT }) : std('#ffffff', { map: winDarkT, roughness: .2 }), x, 6.05, .11, shop);
   for (let i = -1; i <= 1; i++) box(.04, 1.1, .03, std('#E9E2D6'), x + i * .4, 6.05, .13, shop);
   box(1.6, .08, .34, std('#3B3540'), x, 5.36, .17, shop);
   for (let i = 0; i < 9; i++) box(.025, .45, .025, std('#1B191F'), x - .7 + i * .175, 5.6, .32, shop);
@@ -957,6 +1096,8 @@ const pend = [];
   if (!coarse) { sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -.0004; sp.shadow.normalBias = .02; sp.shadow.camera.near = .1; sp.shadow.camera.far = 4.5; sp.shadow.radius = 4; }
   pend.push({ g, l, sp });
 });
+// luz cálida de relleno: ilumina techo y paredes para que el local no se vea gris al entrar
+const fill = new THREE.PointLight('#FFD9A8', 0, 8, 1.6); fill.position.set(0, 2.7, -2.6); room.add(fill);
 // computador (web)
 const webT = tex(512, 320, (g, w, h) => webDraw(g, w, h, 0));
 box(.82, .54, .04, std('#2A252C', { roughness: .4 }), -.85, 1.43, -3.66, room);
@@ -1111,10 +1252,120 @@ pend.forEach(p => halo(p.g, 0, -.88, 0, .7, .55, () => Math.min(1, G2.k * 1.2)))
 halo(room, -2.52, .86, -5.25, 1.1, .18, () => G2.k);
 { // resplandor del letrero de neón
   const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.9), new THREE.MeshBasicMaterial({ map: haloT, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0, color: '#FFB870' }));
-  m.position.set(0, 3.92, .2); shop.add(m); halos.push({ s: m, o: .42, on: () => G2.on });
+  m.position.set(0, 3.92, .2); shop.add(m); halos.push({ s: m, o: NIGHT ? .42 : .12, on: () => G2.on });
 }
 // sombras: todo lo del local proyecta y recibe sombra (menos vidrios y cosas que brillan)
 if (!coarse) room.traverse(o => { if (!o.isMesh) return; const m = [].concat(o.material)[0]; if (m.isMeshBasicMaterial || m.transparent) return; o.castShadow = true; o.receiveShadow = true; });
+
+/* ---------- calle: postes, cables, hidrante, caneca, moto y charco ---------- */
+const poolT = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,190,110,.75)'); gr.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+const glowPlane = (w, d, x, y, z, op, parent) => { const m = plane(w, d, new THREE.MeshBasicMaterial({ map: poolT, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }), x, y, z, parent); m.rotation.x = -Math.PI / 2; return m; };
+const POLES = [[-7.5, 2.48], [8.6, 2.48]], poleTop = [];
+POLES.forEach(([x, z]) => {
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const m = std('#8F8B86', { roughness: .7 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, 7.8, 10), m); pole.position.y = 3.9; g.add(pole);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.14, .16, .45, 10), std('#77736E')); base.position.y = .22; g.add(base);
+  box(1.3, .08, .08, std('#4A4650'), 0, 7.45, 0, g);
+  [-.55, .55, 0].forEach(dx => { const iso = new THREE.Mesh(new THREE.CylinderGeometry(.03, .04, .1, 8), std('#E8E2D4', { roughness: .3 })); iso.position.set(dx, 7.54, 0); g.add(iso); });
+  // brazo y luminaria hacia la calle
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1.5, 8), std('#5A5860', { metalness: .4, roughness: .5 })); arm.rotation.x = Math.PI / 2 - .2; arm.position.set(0, 7.0, .72); g.add(arm);
+  const head = new THREE.Mesh(new THREE.CapsuleGeometry(.13, .38, 4, 10), std('#4A4850', { metalness: .4, roughness: .4 })); head.rotation.x = Math.PI / 2; head.scale.set(1.2, 1, .55); head.position.set(0, 7.15, 1.45); g.add(head);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(.12, 16), NIGHT ? basic({ color: '#FFC77E' }) : std('#E8E4DA', { roughness: .3 })); lens.rotation.x = Math.PI / 2; lens.scale.set(1, 2.2, 1); lens.position.set(0, 7.08, 1.45); g.add(lens);
+  if (NIGHT) { halo(g, 0, 7.0, 1.45, 2.4, .5, () => 1); glowPlane(5.5, 5.5, x, .012, 2.0, .38); }
+  if (NIGHT && !coarse) { const l = new THREE.PointLight('#FFB868', 7, 11, 2); l.position.set(x, 6.6, z + 1.45); scene.add(l); }
+  // un letrerito pegado al poste (afiche de barrio)
+  const af = tex(128, 160, (c, w, h) => { c.fillStyle = '#F2D27A'; c.fillRect(0, 0, w, h); c.fillStyle = T; c.font = `900 30px ${HS}`; c.textAlign = 'center'; c.fillText('SE', w / 2, 40); c.fillText('ARRIENDA', w / 2, 72); c.fillStyle = R; c.fillRect(14, 92, w - 28, 6); c.fillStyle = T; c.font = `18px ${BT}`; c.fillText('Pregunte', w / 2, 128); });
+  const afp = plane(.26, .33, std('#ffffff', { map: af, side: THREE.DoubleSide }), 0, 2.1, .115, g); afp.rotation.z = .04;
+  poleTop.push(new THREE.Vector3(x, 7.6, z));
+});
+// cables de luz colgando entre postes (y uno que entra al local)
+{
+  const wm = std('#141216', { roughness: .8 });
+  const cable = (a, b, sag, r = .011) => { const pts = []; for (let i = 0; i <= 20; i++) { const u = i / 20, p = new THREE.Vector3().lerpVectors(a, b, u); p.y -= Math.sin(u * Math.PI) * sag; pts.push(p); } scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, r, 4), wm)); };
+  [-.55, 0, .55].forEach((dx, i) => {
+    const off = new THREE.Vector3(dx, -.06 * i, 0);
+    cable(new THREE.Vector3(-22, 7.6, 2.48).add(off), poleTop[0].clone().add(off), .5 + i * .05);
+    cable(poleTop[0].clone().add(off), poleTop[1].clone().add(off), .38 + i * .06);
+    cable(poleTop[1].clone().add(off), new THREE.Vector3(26, 7.6, 2.48).add(off), .5);
+  });
+  cable(poleTop[0].clone().add(new THREE.Vector3(.55, 0, 0)), new THREE.Vector3(-3.0, 4.75, .2), .35, .009);
+}
+// hidrante amarillo con tapa roja
+{
+  const g = new THREE.Group(); g.position.set(5.0, 0, 2.42); scene.add(g);
+  const y = std('#E2B23A', { roughness: .5 }), r = std('#B8261C', { roughness: .45 });
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(.11, .13, .52, 14), y); b.position.y = .26; g.add(b);
+  const c = new THREE.Mesh(new THREE.SphereGeometry(.12, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), r); c.position.y = .52; g.add(c);
+  const n = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .32, 10), y); n.rotation.z = Math.PI / 2; n.position.y = .36; g.add(n);
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .1, 12), r); f.rotation.x = Math.PI / 2; f.position.set(0, .34, .12); g.add(f);
+}
+// caneca verde junto a la ferretería
+{
+  const g = new THREE.Group(); g.position.set(-7.9, 0, .45); scene.add(g);
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(.24, .2, .78, 16), std('#2F6B45', { roughness: .55 })); can.position.y = .39; g.add(can);
+  const lid = new THREE.Mesh(new THREE.CylinderGeometry(.26, .26, .06, 16), std('#24553A', { roughness: .5 })); lid.position.y = .8; g.add(lid);
+  box(.3, .1, .01, std('#F1ECE2'), 0, .5, .235, g);
+}
+// moto parqueada junto al andén
+{
+  const g = new THREE.Group(); g.position.set(3.3, -.15, 3.35); g.rotation.y = .45; scene.add(g);
+  const tire = std('#141216', { roughness: .8 }), chrome = std('#C9CCD2', { metalness: .8, roughness: .25 }), body = std('#B3261E', { roughness: .35, metalness: .2 });
+  [-.62, .62].forEach(x => { const w = new THREE.Mesh(new THREE.TorusGeometry(.26, .075, 10, 24), tire); w.position.set(x, .33, 0); g.add(w); const hub = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .07, 14), chrome); hub.rotation.x = Math.PI / 2; hub.position.set(x, .33, 0); g.add(hub); });
+  const tank = new THREE.Mesh(new THREE.CapsuleGeometry(.14, .3, 4, 10), body); tank.rotation.z = Math.PI / 2 + .12; tank.scale.set(1, 1, .75); tank.position.set(.12, .78, 0); g.add(tank);
+  box(.62, .08, .24, std('#1B191F', { roughness: .6 }), -.32, .8, 0, g);
+  box(.5, .2, .18, std('#3A3840', { metalness: .3, roughness: .5 }), 0, .5, 0, g);
+  box(.42, .06, .2, body, -.6, .72, 0, g);
+  const fork = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .62, 8), chrome); fork.position.set(.55, .6, 0); fork.rotation.z = .35; g.add(fork);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .6, 8), std('#1B191F')); bar.rotation.x = Math.PI / 2; bar.position.set(.45, .96, 0); g.add(bar);
+  const hl = new THREE.Mesh(new THREE.SphereGeometry(.075, 12, 8), basic({ color: '#F4EEDF' })); hl.position.set(.56, .88, 0); hl.scale.set(.6, 1, 1); g.add(hl);
+  const ex = new THREE.Mesh(new THREE.CylinderGeometry(.04, .05, .5, 10), chrome); ex.rotation.z = Math.PI / 2 - .1; ex.position.set(-.4, .36, -.15); g.add(ex);
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .3, 6), chrome); stand.position.set(-.05, .15, .14); stand.rotation.x = .5; g.add(stand);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), std('#F1ECE2', { roughness: .3 })); helmet.position.set(-.3, .87, 0); g.add(helmet);
+}
+// líneas de la calle
+plane(120, .1, std('#CFCBC2', { roughness: .8 }), 0, -.148, 3.05).rotation.x = -Math.PI / 2;
+[6.9, 7.08].forEach(z => { plane(120, .09, std('#D9B23A', { roughness: .8 }), 0, -.148, z).rotation.x = -Math.PI / 2; });
+// alcantarilla
+{ const m = new THREE.Mesh(new THREE.CircleGeometry(.35, 20), std('#ffffff', { map: tex(128, 128, (g, w, h) => { g.fillStyle = '#3A3840'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = '#26242B'; g.lineWidth = 5; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(20, 64 + i * 14); g.lineTo(108, 64 + i * 14); g.stroke(); } }), roughness: .5, metalness: .4 })); m.rotation.x = -Math.PI / 2; m.position.set(-1.8, -.147, 5.2); scene.add(m); }
+// charco que refleja el letrero y la luz del local
+{
+  const pd = new THREE.Mesh(new THREE.CircleGeometry(1, 28), std(NIGHT ? '#1A1820' : '#6E7C90', { roughness: .08, metalness: .3, transparent: true, opacity: NIGHT ? .75 : .35 })); pd.rotation.x = -Math.PI / 2; pd.scale.set(1.5, .55, 1); pd.position.set(.8, -.146, 3.9); scene.add(pd);
+  const rT = tex(256, 128, (g, w, h) => { g.filter = 'blur(6px)'; g.fillStyle = 'rgba(255,225,170,.9)'; g.fillRect(50, 40, 156, 34); g.fillStyle = 'rgba(226,73,58,.8)'; g.fillRect(80, 82, 96, 8); g.filter = 'none'; });
+  const rf = new THREE.Mesh(new THREE.CircleGeometry(1, 28), new THREE.MeshBasicMaterial({ map: rT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); rf.rotation.x = -Math.PI / 2; rf.scale.set(1.45, .5, 1); rf.position.set(.8, -.144, 3.9); scene.add(rf);
+  halos.push({ s: rf, o: NIGHT ? .7 : .25, on: () => G2.on });
+}
+// detalles del local: placa de dirección, contador de luz y bajante
+{
+  const nT = tex(256, 96, (g, w, h) => { g.fillStyle = '#1E3A5F'; rr(g, 0, 0, w, h, 12); g.fill(); g.strokeStyle = '#F1ECE2'; g.lineWidth = 4; rr(g, 6, 6, w - 12, h - 12, 8); g.stroke(); g.fillStyle = '#F1ECE2'; g.font = `800 42px ${HS}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Cra 7 # 23-45', w / 2, h / 2 + 2); });
+  plane(.6, .22, std('#ffffff', { map: nT, roughness: .4 }), 2.85, 3.25, .005, shop);
+  box(.3, .42, .14, std('#B9BCC2', { metalness: .4, roughness: .4 }), -2.85, 1.55, .07, shop);
+  plane(.16, .1, std('#2A2A38', { roughness: .1 }), -2.85, 1.62, .142, shop);
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 7.7, 8), std('#6E6A73', { roughness: .6, metalness: .2 })); pipe.position.set(3.2, 3.85, .1); shop.add(pipe);
+}
+// tanque de agua y antena en los techos de los vecinos
+{
+  const tk = new THREE.Mesh(new THREE.CylinderGeometry(.5, .45, 1.0, 16), std('#1E1C22', { roughness: .5 })); tk.position.set(6.2, 6.0 + .62, -2.2); scene.add(tk);
+  box(1.1, .12, 1.1, std('#55505A'), 6.2, 6.06, -2.2);
+  const ant = new THREE.Group(); ant.position.set(-10.5, 6.4, -1.5); scene.add(ant);
+  const am = std('#8C8A92', { metalness: .6, roughness: .4 });
+  const pl = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.6, 6), am); pl.position.y = .8; ant.add(pl);
+  [1.1, 1.3, 1.5].forEach((y, i) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .9 - i * .2, 6), am); b.rotation.z = Math.PI / 2; b.position.y = y; ant.add(b); });
+}
+// cruz verde luminosa saliendo de la pared de la droguería
+{
+  const g = new THREE.Group(); g.position.set(3.78, 4.5, .5); scene.add(g);
+  box(.06, .06, .5, std('#2A252C', { metalness: .4 }), 0, 0, -.25, g);
+  const gm = basic({ color: '#2BD873' }), fm = std('#E9EEF0');
+  box(.16, .52, .09, gm, 0, -.32, .05, g); box(.52, .16, .09, gm, 0, -.32, .05, g);
+  box(.6, .6, .06, fm, 0, -.32, .05, g).scale.set(1, 1, .5);
+  halo(g, 0, -.32, .15, 1.6, .45, () => .8 + .2 * Math.sin(performance.now() / 260));
+  halos[halos.length - 1].s.material.color.set('#7DFFB0');
+}
+// la panadería de al lado está abierta: su luz cae al andén
+if (NIGHT) NB.forEach(g => { const gl = g.userData.glow; if (!gl) return; glowPlane(gl[3] * .9, 2.6, gl[0], .011, 1.0, .5); halo(scene, gl[0], .9, .4, 2.6, .22, () => 1); });
+// brillo suave de las ventanas prendidas
+if (NIGHT) { halo(shop, 1.55, 6.05, .3, 2.2, .16, () => 1); halo(scene, -9, 4.9, .3, 2.0, .14, () => 1); halo(scene, 6.9, 4.7, .3, 2.0, .14, () => 1); halo(scene, -5.2, 4.5, .3, 1.8, .14, () => 1); }
 
 /* ---------- gente ---------- */
 function lathe(pr, seg) { return new THREE.LatheGeometry(pr.map(([r, y]) => new THREE.Vector2(r, y)), seg || 16); }
@@ -1367,7 +1618,7 @@ function crowdTick(k, inside, dt, t) {
 /* ---------- cámara y recorrido ---------- */
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const STOPS = [
-  { p: V(0, 1.72, .9), t: V(0, 1.5, -6) },
+  { p: V(0, 1.68, .55), t: V(0, 1.52, -6) },
   { p: V(-1.72, 1.98, -3.65), t: V(-2.0, 2.13, -5.94) },
   { p: V(-.72, 1.53, -2.5), t: V(-.85, 1.41, -3.64) },
   { p: V(.5, 1.98, -3.55), t: V(.48, 2.18, -5.95) },
@@ -1379,18 +1630,32 @@ function streetKeys(a) {
   if (a < 1) return [{ p: V(0, 3.1, 19), t: V(0, 5.6, 0) }, { p: V(0, 2.4, 12.5), t: V(0, 3.4, 0) }, { p: V(0, 1.8, 6.5), t: V(0, 2.1, 0) }];
   return [{ p: V(-3.9, 2.6, 14), t: V(-3.3, 3.75, 0) }, { p: V(-1.4, 2.2, 9.5), t: V(-.9, 3.1, 0) }, { p: V(0, 1.75, 6), t: V(0, 2.05, 0) }];
 }
-const tmpP = V(0, 0, 0), tmpT = V(0, 0, 0);
+const tmpP = V(0, 0, 0), tmpT = V(0, 0, 0), endP = V(0, 0, 0), endB = V(0, 0, 0);
+const approachP = new THREE.CatmullRomCurve3([V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]), approachT = new THREE.CatmullRomCurve3([V(0, 0, 0), V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)]);
+// en pantallas angostas la cámara se aleja un poco de cada parada para que quepa todo
+function stopPos(i, out) {
+  const ca = W / Hh, m = ca < .75 ? 1.3 : ca < 1.2 ? 1.08 : 1, A = STOPS[i];
+  out.set(A.t.x + (A.p.x - A.t.x) * m, A.t.y + (A.p.y - A.t.y) * m, A.t.z + (A.p.z - A.t.z) * m);
+  if (i === 0) out.z = Math.min(out.z, 1.4); // la primera vista queda en la puerta, sin que se vea el marco
+  return out;
+}
 function camAt(y, U, a) {
   const [k0, k2, k3] = streetKeys(a), k4 = STOPS[0];
   const seg = (ya, yb, A, B) => { const f = ease(cl((y - ya) / (yb - ya))); tmpP.lerpVectors(A.p, B.p, f); tmpT.lerpVectors(A.t, B.t, f); };
   if (y < 1.2 * U) { const f = cl(y / (1.2 * U)); const e = f * f * (3 - 2 * f) * .7 + f * .3; tmpP.lerpVectors(k0.p, k2.p, e); tmpT.lerpVectors(k0.t, k2.t, e); }
-  else if (y < 1.9 * U) seg(1.2 * U, 1.9 * U, k2, k3);
-  else if (y < 2.65 * U) seg(1.9 * U, 2.65 * U, k3, k4);
+  else if (y < 2.65 * U) {
+    // un solo movimiento continuo: se acerca, cruza la puerta y termina adentro (sin frenar ni saltar)
+    const f = cl((y - 1.2 * U) / (1.45 * U)), e = f * f * (3 - 2 * f) * .55 + f * .45;
+    stopPos(0, endP);
+    approachP.points[0].copy(k2.p); approachP.points[1].copy(k3.p); approachP.points[2].set(0, 1.7, 1.6); approachP.points[3].copy(endP);
+    approachT.points[0].copy(k2.t); approachT.points[1].copy(k3.t); approachT.points[2].set(0, 1.75, -3); approachT.points[3].copy(k4.t);
+    approachP.getPoint(e, tmpP); approachT.getPoint(e, tmpT);
+  }
   else {
     const t = cl((y - 2.65 * U) / (.7 * U), 0, 6), s = Math.min(5, Math.floor(t)), fr = t - s, f = ease(cl((fr - .3) / .4));
-    const A = STOPS[s], B = STOPS[Math.min(6, s + 1)], ca = W / Hh, m = ca < .75 ? 1.3 : ca < 1.2 ? 1.08 : 1;
+    const A = STOPS[s], B = STOPS[Math.min(6, s + 1)];
     tmpT.lerpVectors(A.t, B.t, f);
-    tmpP.set(lerp(A.t.x + (A.p.x - A.t.x) * m, B.t.x + (B.p.x - B.t.x) * m, f), lerp(A.t.y + (A.p.y - A.t.y) * m, B.t.y + (B.p.y - B.t.y) * m, f), lerp(A.t.z + (A.p.z - A.t.z) * m, B.t.z + (B.p.z - B.t.z) * m, f));
+    stopPos(s, endP); stopPos(Math.min(6, s + 1), endB); tmpP.lerpVectors(endP, endB, f);
     return t;
   }
   return -1;
@@ -1450,8 +1715,8 @@ function frame(now) {
   signLight.intensity = on ? lerp(signLight.intensity, 9, .25) : 1.2;
   signFront.color.setScalar(on ? 1 : .28);
   lamps.forEach(b => b.material.color.set(on ? '#FFE7B0' : '#4A4440'));
-  spill.material.opacity = k * .75 * (on ? 1 : .55);
-  pend.forEach((p, i) => { p.sp.intensity = lerp(.8, 14, k); p.g.rotation.z = Math.sin(t * 1.1 + i) * .035; });
+  spill.material.opacity = k * (NIGHT ? .75 : .25) * (on ? 1 : .55);
+  pend.forEach((p, i) => { p.sp.intensity = lerp(.8, 14, k); fill.intensity = k * 5.5; p.g.rotation.z = Math.sin(t * 1.1 + i) * .035; });
   if (k > .3 && !shadowsBaked && !coarse) { renderer.shadowMap.needsUpdate = true; shadowsBaked = true; } // sombras: se calculan una sola vez
   G2.on = on; G2.ig = ig; G2.k = k;
   // halos de luz: siguen el brillo de cada bombilla
@@ -1482,7 +1747,8 @@ function frame(now) {
   camera.lookAt(tmpT.x + spx * amp * .6, tmpT.y - spy * amp * .3, tmpT.z);
   // panel de textos
   splitS = lerp(splitS, stage.classList.contains('split') ? 1 : 0, .1);
-  if (innerWidth <= 760) camera.clearViewOffset(); else camera.setViewOffset(W, Hh, splitS * .19 * W, 0, W, Hh);
+  // con el panel de texto abierto, la imagen se corre suave (a la izquierda en computador, hacia arriba en celular)
+  if (innerWidth <= 760) camera.setViewOffset(W, Hh, 0, splitS * .24 * Hh, W, Hh); else camera.setViewOffset(W, Hh, splitS * .19 * W, 0, W, Hh);
   // burbuja
   if (bub) {
     const show = y > 1.1 * U && y < 2.0 * U;
