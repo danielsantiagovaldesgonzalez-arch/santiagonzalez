@@ -83,8 +83,8 @@ html.intro-on #intro{display:flex}
 .links{display:flex;gap:0 22px;list-style:none;margin:0 0 0 auto;padding:0}
 .links a{display:inline-block;padding:10px 2px;color:var(--papel);text-decoration:none;font-size:16px}
 .links a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.cap{position:absolute;left:max(max(5vw,18px),calc((100% - 1240px)/2));right:max(5vw,18px);top:clamp(96px,16vh,156px);z-index:2;max-width:620px;opacity:0;transform:translateY(18px);transition:opacity .45s,transform .45s;pointer-events:none;color:var(--papel)}
-.stage[data-step="0"] .c0,.stage[data-step="1"] .c1,.stage[data-step="2"] .c2,.stage[data-step="3"] .c3{opacity:1;transform:none;pointer-events:auto}
+.cap{position:absolute;left:max(max(5vw,18px),calc((100% - 1240px)/2));right:max(5vw,18px);top:clamp(96px,16vh,156px);z-index:2;max-width:620px;opacity:0;transform:translateY(-10px);transition:opacity .2s ease-in,transform .2s ease-in;pointer-events:none;color:var(--papel)}
+.stage[data-step="0"] .c0,.stage[data-step="1"] .c1,.stage[data-step="2"] .c2,.stage[data-step="3"] .c3{opacity:1;transform:none;pointer-events:auto;transition:opacity .5s .22s cubic-bezier(.2,.8,.2,1),transform .6s .22s cubic-bezier(.2,.8,.2,1)}
 .c0 h1{font-size:clamp(42px,5.4vw,78px);line-height:.92}
 .c0>p{margin:18px 0 26px;max-width:44ch;font-size:clamp(16px,1.35vw,18px);color:#E4DDD0}
 .cap h2{font-size:clamp(36px,4.6vw,66px);line-height:.95}
@@ -213,7 +213,7 @@ html.intro-on .fab{display:none}
 .bub3.on>div{opacity:1;transform:none}
 
 
-.go .street::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .4s;background:linear-gradient(90deg,rgba(18,15,24,.88) 0,rgba(18,15,24,.62) 34%,rgba(18,15,24,0) 62%)}
+.go .street::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .4s;background:linear-gradient(90deg,rgba(18,15,24,.92) 0,rgba(18,15,24,.74) 38%,rgba(18,15,24,.3) 58%,rgba(18,15,24,0) 74%)}
 .go .stage[data-step="0"] .street::before,.go .stage[data-step="1"] .street::before,.go .stage[data-step="2"] .street::before{opacity:1}
 @media (max-width:760px){.go .street::before{background:linear-gradient(180deg,rgba(18,15,24,.9) 0,rgba(18,15,24,.72) 34%,rgba(18,15,24,0) 56%)}}
 .cap h2,.c0 h1{text-shadow:0 2px 18px rgba(10,8,14,.55)}
@@ -829,7 +829,8 @@ plane(1.46, 2.8, glassM, -1.7, 1.45, -.03, shop); plane(1.46, 2.8, glassM, 1.7, 
 box(1.46, .5, .14, std('#2A252C'), -1.7, .25, -.02, shop); box(1.46, .5, .14, std('#2A252C'), 1.7, .25, -.02, shop);
 // persiana
 const shutter = plane(4.9, 2.95, shutterMat(4.9, 2.95), 0, 1.47, .1, shop);
-{ const dr = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 4.96, 20), std('#77727C', { roughness: .5, metalness: .3 })); dr.rotation.z = Math.PI / 2; dr.position.set(0, 3.02, .14); shop.add(dr); }
+const SHUT_REP = shutter.material.map.repeat.y;
+const drum = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 4.96, 20), std('#77727C', { roughness: .5, metalness: .3 })); drum.rotation.z = Math.PI / 2; drum.position.set(0, 3.02, .14); shop.add(drum);
 // luces colgantes
 const bulbs = [];
 {
@@ -1185,23 +1186,44 @@ function resize() {
 new ResizeObserver(resize).observe(canvas); resize();
 
 /* ---------- bucle ---------- */
-let visible = true, last = 0, texT = 0;
+let visible = true, last = 0, texT = 0, sy = null, onAt = -1;
+const signFront = signMesh.material[4];
+// tiempos (en segundos) del encendido: prendido, apagado, prendido... y luego fijo
+const NEON = [[0, .07, 1], [.07, .2, 0], [.2, .25, 1], [.25, .42, 0], [.42, .5, 1], [.5, .58, 0]];
+function neon(s) { for (const [a, b, v] of NEON) if (s >= a && s < b) return v; return 1; }
 new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(sec);
 const dyn = [[tvT, tvDraw], [webT, webDraw], [phT, phoneDraw], [boardT, boardDraw], [posT, posDraw]];
 const proj = V(0, 0, 0);
 function frame(now) {
   requestAnimationFrame(frame);
-  if (!visible || document.hidden) return;
+  if (!visible || document.hidden) { sy = null; return; }
   const t = now / 1000, dt = Math.min(.05, t - last); last = t;
-  const U = innerHeight, y = cl(-sec.getBoundingClientRect().top, 0, sec.offsetHeight), a = stage.clientWidth / stage.clientHeight;
+  const U = innerHeight, yRaw = cl(-sec.getBoundingClientRect().top, 0, sec.offsetHeight), a = stage.clientWidth / stage.clientHeight;
+  // scroll amortiguado: la cámara persigue al scroll en vez de copiarlo, así no salta con cada giro de la rueda
+  sy = sy === null ? yRaw : lerp(sy, yRaw, 1 - Math.exp(-dt * 7));
+  if (Math.abs(sy - yRaw) < .5) sy = yRaw;
+  const y = sy;
   const k = ease(cl((y - .02 * U) / (.95 * U)));
-  shutter.scale.y = Math.max(.002, 1 - k); shutter.position.y = 2.95 - 1.475 * Math.max(.002, 1 - k);
-  const on = k > .72 ? 1 : 0;
-  signLight.intensity = lerp(signLight.intensity, on ? 9 : 1.2, .12);
+  // persiana que se enrolla: las lamas conservan su tamaño y se recogen en el tambor
+  const sk = Math.max(.002, 1 - k);
+  shutter.scale.y = sk; shutter.position.y = 2.95 - 1.475 * sk;
+  shutter.material.map.repeat.y = SHUT_REP * sk;
+  drum.scale.set(1 + k * .45, 1, 1 + k * .45);
+  shutter.position.x = Math.abs(yRaw - y) > 2 && k > .01 && k < .99 ? Math.sin(t * 60) * .004 : 0;
+  // encendido tipo neón: parpadea un par de veces y luego se queda prendido
+  if (k > .72) { if (onAt < 0) onAt = t; } else onAt = -1;
+  const ig = onAt < 0 ? -1 : t - onAt, on = ig < 0 ? 0 : neon(ig);
+  signLight.intensity = on ? lerp(signLight.intensity, 9, .25) : 1.2;
+  signFront.color.setScalar(on ? 1 : .28);
   lamps.forEach(b => b.material.color.set(on ? '#FFE7B0' : '#4A4440'));
-  spill.material.opacity = k * .75;
+  spill.material.opacity = k * .75 * (on ? 1 : .55);
   pend.forEach((p, i) => { p.l.intensity = lerp(1.2, 7.5, k); p.g.rotation.z = Math.sin(t * 1.1 + i) * .035; });
-  bulbs.forEach((b, i) => { const v = .65 + .35 * Math.sin(t * 2.3 + i * 1.7) * Math.sin(t * .7 + i); b.material.color.setRGB(1 * v + .1, .85 * v + .05, .55 * v); });
+  bulbs.forEach((b, i) => {
+    const lit = ig > .75 + i * .055;   // la guirnalda prende bombilla por bombilla, de izquierda a derecha
+    if (!lit) { b.material.color.set('#3A3430'); return; }
+    const pop = cl((ig - .75 - i * .055) / .12), v = (.65 + .35 * Math.sin(t * 2.3 + i * 1.7) * Math.sin(t * .7 + i)) * (1 + (1 - pop) * .6);
+    b.material.color.setRGB(1 * v + .1, .85 * v + .05, .55 * v);
+  });
   flags.forEach((f, i) => { f.rotation.x = Math.sin(t * 1.4 + i * .5) * .18; });
   plants.forEach((p, i) => { p.rotation.z = Math.sin(t * .9 + i * 2) * .025; });
   logo.rotation.y = Math.sin(t * .6) * .12;
