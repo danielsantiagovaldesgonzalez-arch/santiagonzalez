@@ -443,6 +443,7 @@ html.intro-on .fab{display:none}
     <span class="firma"><span class="sig" style="font-size:30px">Santiago Gonz<span class="a">a<svg viewBox="0 0 120 62" aria-hidden="true"><path d="M6 50 C30 38 62 21 104 4 C111 1 119 6 114 12 C96 25 58 45 20 58 C11 62 1 56 6 50 Z"/></svg></span>lez</span><span class="plate">MARKETING</span></span>
     <nav aria-label="Secciones"><a href="#servicios">Servicios</a><a href="#quien-soy">Quién soy</a><a href="#como-trabajo">Cómo trabajo</a><a href="#preguntas">Preguntas</a><a href="#hablemos">Hablemos</a><a href="#legal">Aviso legal y datos personales</a></nav>
     <p>Bogotá, Colombia. Trabajo con negocios y empresas de todo el país. © 2026 Santiago González Marketing, de Daniel Santiago Valdés González.</p>
+    <p style="font-size:12px;opacity:.7">Personajes 3D de la animación: <a href="https://quaternius.com" target="_blank" rel="noopener">Quaternius</a> (licencia CC0).</p>
   </div>
 </footer>
 
@@ -532,6 +533,7 @@ if(H.classList.contains('intro-on')){
 }
 }
 </script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js';
 const H = document.documentElement;
@@ -1047,6 +1049,7 @@ function person(c) {
   scene.add(g); return g;
 }
 function pose(p, ph, amp, t) {
+  if (p.userData.glb) { glbAnim(p.userData, amp > .5 ? 'Walk' : 'Idle'); return; }
   const u = p.userData, s = Math.sin(ph), c = Math.cos(ph);
   u.L.hip.rotation.x = -s * .44 * amp; u.R.hip.rotation.x = s * .44 * amp;
   u.L.knee.rotation.x = Math.max(0, c) * .8 * amp + .05; u.R.knee.rotation.x = Math.max(0, -c) * .8 * amp + .05;
@@ -1082,6 +1085,79 @@ for (let i = 0; i < (coarse ? 5 : 8); i++) {
   box(.205, .05, .092, std(R), 0, -.13, .02, p.userData.AR.hand); bag.visible = false; bag.userData.band = p.userData.AR.hand.children[p.userData.AR.hand.children.length - 1]; bag.userData.band.visible = false;
   crowd.push({ p, bag, st: 'off', path: [], wait: 0, spot: -1, ph: Math.random() * 6, look: 0 });
 }
+
+/* ---------- personajes 3D (Quaternius, CC0) ----------
+   Mientras cargan se ven las figuras de arriba; al terminar se reemplazan.
+   Cada uno: archivo, colores nuevos por nombre de material (colores de la marca). */
+const CAST = [
+  { f: 'mujer_b', rc: { White: P, Orange: '#3E5E86' } },
+  { f: 'hombre_casual', rc: { LightBrown: '#E0B84A', Red_Dark: R } },
+  { f: 'mujer_suit', rc: { Black: R } },
+  { f: 'hombre_hoodie', rc: { Purple: OC } },
+  { f: 'mujer_a', rc: {} },
+  { f: 'hombre_suit', rc: { Tie: R } },
+  { f: 'mujer_worker', rc: { Worker_Vest: R } },
+  { f: 'hombre_worker', rc: {} }
+];
+const KEEPER_LOOK = { f: 'hombre_casual', rc: { LightBrown: '#F4EFE6', Red_Dark: '#2A2A34', LightBlue: '#2A2A34' } };
+const glbMixers = [], WR = new THREE.Vector3();
+function glbAnim(u, name) {
+  const g = u.glb; if (g.cur === name || !g.act[name]) return;
+  const next = g.act[name].reset().play(), prev = g.act[g.cur];
+  if (prev) prev.crossFadeTo(next, .25, false);
+  g.cur = name;
+}
+function attachGlb(p, gltf, look, skin, hair, clone) {
+  const m = clone(gltf.scene);
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    o.frustumCulled = false;
+    o.material = [].concat(o.material).map(mt => {
+      const c = mt.clone(), n = mt.name;
+      if (look.rc[n]) c.color.set(look.rc[n]);
+      else if (n === 'Skin') c.color.set(skin);
+      else if (n === 'Skin_Darker') c.color.set(shade(skin, -.1));
+      else if (n === 'Hair') c.color.set(hair);
+      c.roughness = .85; c.metalness = 0;
+      return c;
+    });
+    if (o.material.length === 1) o.material = o.material[0];
+  });
+  const u = p.userData, mixer = new THREE.AnimationMixer(m), act = {};
+  gltf.animations.forEach(a => { act[a.name] = mixer.clipAction(a); });
+  if (act.Walk) act.Walk.timeScale = 1.15;
+  if (act.Wave) { act.Wave.setLoop(THREE.LoopRepeat); }
+  u.body.visible = false; p.add(m);
+  u.glb = { m, mixer, act, cur: null, wrist: m.getObjectByName('Wrist.R') };
+  u.glb.mixer.setTime(Math.random() * 3);
+  glbAnim(u, 'Idle'); glbMixers.push(p);
+}
+async function loadCast() {
+  const [{ GLTFLoader }, { MeshoptDecoder }, { clone }] = await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js'), import('three/addons/utils/SkeletonUtils.js')]);
+  const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = {};
+  const get = f => cache[f] || (cache[f] = L.loadAsync('modelos/' + f + '.glb'));
+  await Promise.all(crowd.map(async (a, i) => {
+    const look = CAST[i], g = await get(look.f);
+    attachGlb(a.p, g, look, LOOKS[i].skin, LOOKS[i].hair, clone);
+    // la bolsa de compras ya no va en la mano de la figura vieja: se pega a la muñeca del personaje
+    a.p.add(a.bag, a.bag.userData.band); a.bag.rotation.set(0, 0, 0); a.bag.userData.band.rotation.set(0, 0, 0);
+  }));
+  attachGlb(keeper, await get(KEEPER_LOOK.f), KEEPER_LOOK, '#A87252', '#1E1612', clone);
+}
+function glbTick(dt) {
+  glbMixers.forEach(p => {
+    if (!p.visible) return;
+    const g = p.userData.glb; g.mixer.update(dt);
+    const a = p.userData.agent;
+    if (a && a.bag.visible && g.wrist) {
+      g.wrist.getWorldPosition(WR); p.worldToLocal(WR);
+      a.bag.position.set(WR.x, WR.y - .17, WR.z); a.bag.userData.band.position.set(WR.x, WR.y - .12, WR.z);
+    }
+  });
+}
+crowd.forEach(a => { a.p.userData.agent = a; });
+(window.requestIdleCallback ? (f => requestIdleCallback(f, { timeout: 2500 })) : (f => setTimeout(f, 1200)))(() => loadCast().catch(e => console.warn('personajes 3D no cargaron, se quedan las figuras simples', e)));
 const angLerp = (a, b, f) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * f; };
 function edgeX(side, z) {
   const d = Math.max(2, camera.position.z - z), hw = d * Math.tan(camera.fov * Math.PI / 360) * camera.aspect;
@@ -1229,7 +1305,9 @@ function frame(now) {
   logo.rotation.y = Math.sin(t * .6) * .12;
   // gente
   crowdTick(k, y > 2.4 * U, dt, t);
-  { pose(keeper, 0, 0, t); if ((t % 8) < 1.8) { const u = keeper.userData; u.AR.sh.rotation.z = 2.55; u.AR.sh.rotation.x = -.2; u.AR.el.rotation.z = Math.sin(t * 11) * .45; u.AR.el.rotation.x = -.3; u.head.rotation.y = .15; } }
+  glbTick(dt);
+  if (keeper.userData.glb) glbAnim(keeper.userData, (t % 8) < 2.2 ? 'Wave' : 'Idle');
+  else { pose(keeper, 0, 0, t); if ((t % 8) < 1.8) { const u = keeper.userData; u.AR.sh.rotation.z = 2.55; u.AR.sh.rotation.x = -.2; u.AR.el.rotation.z = Math.sin(t * 11) * .45; u.AR.el.rotation.x = -.3; u.head.rotation.y = .15; } }
   // pantallas
   if (t - texT > .05) { texT = t; dyn.forEach(([tx, dr]) => { const u = tx.userData; dr(u.g, u.w, u.h, t); tx.needsUpdate = true; }); }
   // cámara
