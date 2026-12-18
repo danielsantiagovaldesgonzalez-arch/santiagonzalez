@@ -662,99 +662,326 @@ function chalkDraw(g, w, h) {
   g.strokeStyle = 'rgba(241,236,226,.7)'; g.lineWidth = 5; g.beginPath(); g.moveTo(60, 150); g.lineTo(w - 60, 146); g.stroke();
   g.font = `26px ${BT}`; g.fillText('Pasa, estamos', w / 2, 210); g.fillText('abiertos', w / 2, 244);
 }
-function logoDraw(g, w, h) {
-  g.clearRect(0, 0, w, h); g.fillStyle = R; g.beginPath(); g.arc(w / 2, h / 2, w / 2 - 4, 0, Math.PI * 2); g.fill();
-  g.fillStyle = P; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = `900 92px ${HS}`; g.fillText('TU', w / 2, h * .4); g.font = `900 100px ${HS}`; g.fillText('NEGOCIO', w / 2, h * .6);
-  g.strokeStyle = P; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(w * .26, h * .74); g.bezierCurveTo(w * .4, h * .72, w * .6, h * .77, w * .74, h * .72); g.stroke();
+// ===== Pantallas del recorrido: cada objeto se anima cuando la cámara llega =====
+// VAR 1: genérico ("tu negocio") · VAR 2: los negocios de la cuadra como ejemplos de clientes
+const VAR = 1;
+const ez = x => 1 - Math.pow(1 - cl(x), 3);
+const pop = x => { x = cl(x); return x < 1 ? 1 + Math.sin(x * Math.PI) * .12 * (1 - x) + (ez(x) - 1) : 1; };
+function tx(g, s, x, y, font, col, al = 'left') { g.font = font; g.fillStyle = col; g.textAlign = al; g.fillText(s, x, y); }
+function heartP(g, x, y, s) { g.beginPath(); g.moveTo(x, y + s * .3); g.bezierCurveTo(x - s * .55, y - s * .15, x - s * .3, y - s * .6, x, y - s * .25); g.bezierCurveTo(x + s * .3, y - s * .6, x + s * .55, y - s * .15, x, y + s * .3); }
+function star(g, x, y, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr2 = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); } g.closePath(); }
+// ilustraciones planas de productos (centro x,y · tamaño s)
+function art(g, k, x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s / 100, s / 100); g.lineCap = 'round'; g.lineJoin = 'round';
+  const F = (c) => { g.fillStyle = c; g.fill(); };
+  switch (k) {
+    case 'gift':
+      rr(g, -38, -12, 76, 52, 4); F('#C8281C'); rr(g, -44, -26, 88, 18, 4); F('#9E1D12');
+      g.fillStyle = '#F2D27A'; g.fillRect(-6, -26, 12, 66);
+      g.strokeStyle = '#F2D27A'; g.lineWidth = 7; g.beginPath(); g.ellipse(-14, -34, 14, 9, -.4, 0, 7); g.stroke(); g.beginPath(); g.ellipse(14, -34, 14, 9, .4, 0, 7); g.stroke(); break;
+    case 'mugs':
+      [[-24, '#F1ECE2', '#C8281C'], [24, '#C8281C', '#F1ECE2']].forEach(([mx, c, h]) => { rr(g, mx - 18, -10, 36, 44, 6); F(c); g.strokeStyle = c; g.lineWidth = 6; g.beginPath(); g.arc(mx + (mx < 0 ? -20 : 20), 10, 9, 0, 7); g.stroke(); g.fillStyle = h; heartP(g, mx, 14, 16); g.fill(); });
+      g.fillStyle = '#E2493A'; heartP(g, 0, -28, 26); g.fill(); break;
+    case 'flowers':
+      g.strokeStyle = '#2F7A44'; g.lineWidth = 4; [[-20, -30], [0, -44], [22, -28]].forEach(([fx, fy]) => { g.beginPath(); g.moveTo(0, 30); g.quadraticCurveTo(fx * .5, 0, fx, fy); g.stroke(); });
+      [[-20, -30, '#E2493A'], [0, -44, '#F2D27A'], [22, -28, '#C2456E']].forEach(([fx, fy, c]) => { for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(fx + Math.cos(i) * 9, fy + Math.sin(i) * 9, 8, 0, 7); F(c); } g.beginPath(); g.arc(fx, fy, 6, 0, 7); F('#F1ECE2'); });
+      g.beginPath(); g.moveTo(-26, 6); g.lineTo(26, 6); g.lineTo(8, 46); g.lineTo(-8, 46); g.closePath(); F('#E7D3B0'); break;
+    case 'bag':
+      g.beginPath(); g.moveTo(-34, -14); g.lineTo(34, -14); g.lineTo(40, 42); g.lineTo(-40, 42); g.closePath(); F('#C9A15A');
+      g.strokeStyle = '#7A5A2E'; g.lineWidth = 5; g.beginPath(); g.arc(-12, -14, 12, Math.PI, 0); g.stroke(); g.beginPath(); g.arc(12, -14, 12, Math.PI, 0); g.stroke();
+      g.fillStyle = '#C8281C'; g.beginPath(); g.arc(0, 14, 12, 0, 7); g.fill(); break;
+    case 'bunuelos':
+      g.beginPath(); g.ellipse(0, 26, 52, 16, 0, 0, 7); F('#F1ECE2'); g.beginPath(); g.ellipse(0, 24, 44, 11, 0, 0, 7); F('#E2D6C4');
+      [[-22, 10], [0, 6], [22, 10], [-11, -10], [11, -10], [0, -28]].forEach(([bx, by]) => { g.beginPath(); g.arc(bx, by, 15, 0, 7); F('#C98A3A'); g.beginPath(); g.arc(bx - 4, by - 5, 6, 0, 7); F('#E8B56A'); }); break;
+    case 'cake':
+      g.beginPath(); g.ellipse(0, 40, 50, 10, 0, 0, 7); F('#F1ECE2');
+      rr(g, -40, 4, 80, 34, 6); F('#7A3B22'); rr(g, -30, -24, 60, 30, 6); F('#8C4A2A');
+      g.fillStyle = '#F7E6D0'; rr(g, -40, 2, 80, 8, 4); g.fill(); rr(g, -30, -26, 60, 8, 4); g.fill();
+      g.fillStyle = '#C8281C'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.arc(i * 12, -28, 5, 0, 7); g.fill(); }
+      g.fillStyle = '#F2D27A'; g.fillRect(-2, -48, 4, 18); g.fillStyle = '#FFB13D'; g.beginPath(); g.ellipse(0, -52, 4, 7, 0, 0, 7); g.fill(); break;
+    case 'basket':
+      rr(g, -48, 14, 96, 26, 6); F('#B5793E'); g.fillStyle = '#8A5A2B'; for (let i = -3; i <= 3; i++) g.fillRect(i * 13 - 2, 16, 4, 22);
+      rr(g, -40, -22, 22, 34, 4); F('#F1ECE2'); g.fillStyle = '#6E3B1F'; g.fillRect(-38, -16, 18, 6);
+      g.beginPath(); g.ellipse(4, 4, 22, 12, -.2, 0, 7); F('#D9963E');
+      rr(g, 22, -30, 18, 42, 4); F('#F2A33A'); g.fillStyle = '#C2456E'; heartP(g, 0, -30, 22); g.fill(); break;
+    case 'drill':
+      rr(g, -40, -30, 62, 30, 10); F('#F2B33D'); rr(g, 22, -24, 22, 18, 3); F('#4A4A52'); g.fillStyle = '#9A9AA2'; g.fillRect(44, -18, 16, 6);
+      g.beginPath(); g.moveTo(-26, 0); g.lineTo(-6, 0); g.lineTo(-10, 34); g.lineTo(-30, 34); g.closePath(); F('#2A2A30'); rr(g, -36, 32, 32, 14, 3); F('#F2B33D'); break;
+    case 'hammer':
+      g.save(); g.rotate(-.5); rr(g, -6, -20, 12, 70, 4); F('#B5793E'); rr(g, -30, -36, 60, 20, 4); F('#4A4A52'); g.beginPath(); g.moveTo(30, -36); g.lineTo(42, -46); g.lineTo(38, -26); g.lineTo(30, -16); F('#4A4A52'); g.restore(); break;
+    case 'paint':
+      rr(g, -32, -24, 64, 64, 6); F('#9A9AA2'); rr(g, -32, -8, 64, 30, 2); F('#2F6F9A'); g.beginPath(); g.ellipse(0, -24, 32, 9, 0, 0, 7); F('#B8B8C0');
+      g.fillStyle = '#2F6F9A'; g.beginPath(); g.ellipse(0, -24, 24, 6, 0, 0, 7); g.fill(); g.fillRect(14, -24, 8, 24); g.beginPath(); g.arc(18, 0, 4, 0, 7); g.fill(); break;
+    case 'screws':
+      [[-24, 0], [0, -6], [24, 0]].forEach(([sx, sy]) => { g.fillStyle = '#9A9AA2'; rr(g, sx - 12, sy - 34, 24, 10, 3); g.fill(); g.beginPath(); g.moveTo(sx - 6, sy - 24); g.lineTo(sx + 6, sy - 24); g.lineTo(sx, sy + 34); g.closePath(); g.fill(); g.strokeStyle = '#6E6E76'; g.lineWidth = 2.5; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(sx - 6 + i, sy - 18 + i * 10); g.lineTo(sx + 6 - i, sy - 14 + i * 10); g.stroke(); } }); break;
+    case 'notebook':
+      rr(g, -32, -42, 64, 84, 5); F('#2F6F9A'); rr(g, -20, -20, 40, 22, 3); F('#F1ECE2'); g.fillStyle = '#C8CDD2'; for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(-32, -34 + i * 11, 4, 0, 7); g.fill(); } break;
+    case 'colors':
+      ['#C8281C', '#F2B33D', '#2F7A44', '#2F6F9A', '#C2456E'].forEach((c, i) => { g.save(); g.rotate((i - 2) * .22); rr(g, -6, -46, 12, 76, 2); F(c); g.beginPath(); g.moveTo(-6, 30); g.lineTo(6, 30); g.lineTo(0, 46); g.closePath(); F('#E7D3B0'); g.restore(); }); break;
+    case 'balloon':
+      [[-20, -10, '#C2456E'], [18, -18, '#2F6F9A'], [0, 8, '#F2B33D']].forEach(([bx, by, c]) => { g.strokeStyle = '#8E8478'; g.lineWidth = 2; g.beginPath(); g.moveTo(bx, by + 22); g.quadraticCurveTo(bx + 6, by + 40, 0, 50); g.stroke(); g.beginPath(); g.ellipse(bx, by, 17, 21, 0, 0, 7); F(c); g.beginPath(); g.ellipse(bx - 6, by - 7, 4, 6, 0, 0, 7); F('rgba(255,255,255,.45)'); }); break;
+    case 'pill':
+      g.save(); g.rotate(-.6); rr(g, -38, -15, 76, 30, 15); F('#F1ECE2'); g.save(); g.beginPath(); g.rect(-40, -16, 40, 32); g.clip(); rr(g, -38, -15, 76, 30, 15); F('#17844A'); g.restore(); g.restore(); break;
+    case 'sun':
+      g.fillStyle = '#F2B33D'; g.beginPath(); g.arc(18, -22, 16, 0, 7); g.fill(); g.strokeStyle = '#F2B33D'; g.lineWidth = 4; for (let i = 0; i < 8; i++) { const a = i * .785; g.beginPath(); g.moveTo(18 + Math.cos(a) * 22, -22 + Math.sin(a) * 22); g.lineTo(18 + Math.cos(a) * 30, -22 + Math.sin(a) * 30); g.stroke(); }
+      rr(g, -32, -8, 34, 52, 8); F('#F1ECE2'); rr(g, -24, -20, 18, 14, 3); F('#17844A'); g.fillStyle = '#F2B33D'; g.fillRect(-32, 10, 34, 10); break;
+    case 'drop':
+      g.beginPath(); g.moveTo(0, -42); g.bezierCurveTo(26, -10, 32, 8, 32, 16); g.arc(0, 16, 32, 0, Math.PI); g.bezierCurveTo(-32, 8, -26, -10, 0, -42); F('#5FB3D9'); g.beginPath(); g.ellipse(-12, 10, 6, 10, -.3, 0, 7); F('rgba(255,255,255,.5)'); break;
+    case 'cross':
+      g.fillStyle = '#17844A'; rr(g, -14, -40, 28, 80, 4); g.fill(); rr(g, -40, -14, 80, 28, 4); g.fill(); break;
+    case 'heart': g.fillStyle = '#E2493A'; heartP(g, 0, 6, 76); g.fill(); break;
+    case 'star': g.fillStyle = '#F2D27A'; star(g, 0, 0, 42); g.fill(); break;
+    case 'rose':
+      g.strokeStyle = '#2F7A44'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 10); g.lineTo(0, 48); g.stroke(); g.beginPath(); g.ellipse(12, 32, 12, 6, -.5, 0, 7); F('#2F7A44');
+      g.beginPath(); g.arc(0, -8, 24, 0, 7); F('#F1ECE2'); g.strokeStyle = '#C2456E'; g.lineWidth = 5; g.beginPath(); for (let a = 0; a < 14; a += .2) { const r = 2 + a * 1.5; g.lineTo(Math.cos(a) * r, -8 + Math.sin(a) * r); } g.stroke(); break;
+  }
+  g.restore();
 }
-function catDraw(g, w, h) {
-  g.fillStyle = '#FAF7F1'; g.fillRect(0, 0, w, h); g.fillStyle = T; g.fillRect(0, 0, w, 64);
-  g.fillStyle = P; g.font = `900 40px ${HS}`; g.textAlign = 'center'; g.fillText('CATÁLOGO', w / 2, 46);
-  const cols = [R, OC, '#8E8478', RC];
-  for (let i = 0; i < 4; i++) { const x = 22 + (i % 2) * 112, y = 86 + (i >> 1) * 112; g.fillStyle = cols[i]; g.fillRect(x, y, 100, 72); g.fillStyle = '#8E8478'; g.fillRect(x, y + 82, 70, 8); }
+const money = n => '$' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const BR = VAR === 2 ? {
+  tv: { brand: 'LA ESPIGA', sub: 'PANADERÍA', slides: [
+    { tag: 'NAVIDAD', h: ['Natilla y', 'buñuelos.'], s: 'Recién hechos para la novena.', price: '12 × ' + money(14000), art: 'bunuelos', bg: '#7A1E16', fx: 'snow' },
+    { tag: 'AMOR Y AMISTAD', h: ['Una torta', 'para compartir.'], s: 'Encárgala con un día de anticipación.', price: money(38000), art: 'cake', bg: '#8A2848', fx: 'hearts' },
+    { tag: 'DÍA DE LA MADRE', h: ['Desayuno', 'sorpresa.'], s: 'Te lo llevamos a la casa.', price: money(45000), art: 'basket', bg: '#5E3A1E', fx: 'petals' }] },
+  web: { brand: 'EL TORNILLO', sub: 'Ferretería', url: 'ferreteriaeltornillo.co', col: '#2A3A46', acc: '#F2B33D', h: ['Todo para tu obra,', 'a domicilio.'], s: 'Herramientas, pintura y tornillería. Pide por WhatsApp.', art: 'drill',
+    items: [['drill', 'Taladro percutor', 189900], ['hammer', 'Martillo de uña', 32900], ['paint', 'Pintura 1 galón', 64900], ['screws', 'Tornillos × 100', 12500]], q: 'Hola, ¿tienen el taladro a domicilio hoy?', a: '¡Sí! Te llega antes de las 6 p. m.' },
+  logo: { l1: 'DOÑA', l2: 'ROSA', small: 'MISCELÁNEA', col: '#C2456E', ink: '#F1ECE2', icon: 'rose', sw: ['#C2456E', '#2F6F9A', '#F2D27A'] },
+  cat: { brand: 'DOÑA ROSA', col: '#C2456E', title: 'Catálogo', season: 'Regreso a clases', cover: 'notebook',
+    items: [['notebook', 'Cuaderno argollado', 9500], ['colors', 'Colores × 24', 18900], ['gift', 'Caja de regalo', 12000], ['balloon', 'Globos × 12', 7500], ['bag', 'Bolsa de regalo', 4500], ['star', 'Stickers', 3000], ['heart', 'Tarjetas', 2500], ['flowers', 'Flores de papel', 8900]] },
+  board: { client: 'Droguería Salud y Vida', notes: [['DIAGNÓSTICO', ['Google sin fotos', 'Instagram quieto']], ['PLAN', ['Domicilios en redes', 'Promos del mes']], ['RESULTADOS', ['Más pedidos', 'Más reseñas']]] },
+  phone: { name: 'Salud y Vida', handle: 'drogueriasaludyvida', bio: ['Droguería de barrio · Domicilios 24 h', 'Cra 7 # 23-41'], av: 'cross', col: '#17844A', f0: 3480, posts: 214, dm: '¿Tienen domicilio a esta hora?', tiles: ['pill', 'sun', 'drop', 'cross', 'heart', 'pill', 'star', 'drop', 'sun', 'cross', 'heart', 'star'] }
+} : {
+  tv: { brand: 'TU NEGOCIO', sub: '', slides: [
+    { tag: 'NAVIDAD', h: ['Regalos que', 'sí se usan.'], s: 'Envuelto y listo para entregar.', price: '−20 %', art: 'gift', bg: '#9E1D12', fx: 'snow' },
+    { tag: 'AMOR Y AMISTAD', h: ['2 × 1 para', 'compartir.'], s: 'Solo esta semana, en el local y en línea.', price: '2 × 1', art: 'mugs', bg: '#8A2848', fx: 'hearts' },
+    { tag: 'DÍA DE LA MADRE', h: ['Para la que', 'lo da todo.'], s: 'Arreglos y detalles a domicilio.', price: 'Desde ' + money(39000), art: 'flowers', bg: '#161412', fx: 'petals' }] },
+  web: { brand: 'TU NEGOCIO', sub: '', url: 'tunegocio.co', col: '#C8281C', acc: '#F2D27A', h: ['Lo mejor del barrio,', 'ahora en internet.'], s: 'Mira lo que tenemos y pide por WhatsApp en un clic.', art: 'bag',
+    items: [['gift', 'Caja de regalo', 45000], ['mugs', 'Kit para dos', 32000], ['flowers', 'Arreglo floral', 58000], ['bag', 'Bolsa de mercado', 15000]], q: 'Hola, ¿hacen envíos a mi barrio?', a: '¡Claro! Te llega hoy mismo.' },
+  logo: { l1: 'TU', l2: 'NEGOCIO', small: '', col: '#C8281C', ink: '#F1ECE2', icon: '', sw: ['#C8281C', '#161412', '#C9A15A'] },
+  cat: { brand: 'TU NEGOCIO', col: '#C8281C', title: 'Catálogo', season: 'Temporada 2026', cover: 'gift',
+    items: [['gift', 'Caja de regalo', 45000], ['mugs', 'Kit para dos', 32000], ['flowers', 'Arreglo floral', 58000], ['bag', 'Bolsa de mercado', 15000], ['heart', 'Tarjeta', 3500], ['star', 'Detalle sorpresa', 22000], ['cake', 'Torta pequeña', 36000], ['basket', 'Desayuno', 45000]] },
+  board: { client: 'Tu negocio', notes: [['DIAGNÓSTICO', ['Revisar redes', 'Hablar con clientes']], ['PLAN', ['Calendario', 'Catálogo por WhatsApp']], ['RESULTADOS', ['Más mensajes', 'Clientes que vuelven']]] },
+  phone: { name: 'Tu Negocio', handle: 'tunegocio', bio: ['Lo mejor del barrio, ahora en internet', 'Pedidos por WhatsApp'], av: 'TN', col: '#C8281C', f0: 1240, posts: 128, dm: '¿Me mandas el catálogo?', tiles: ['gift', 'mugs', 'flowers', 'bag', 'heart', 'star', 'cake', 'basket', 'gift', 'flowers', 'heart', 'mugs'] }
+};
+// ---- 1 · pantalla de campañas ----
+function tvDraw(g, w, h, t, lt = 99) {
+  lt = Math.max(0, lt || 0);
+  const B = BR.tv, L = 6, i = Math.floor(lt / L) % 3, f = (lt % L) / L, S = B.slides[i];
+  g.fillStyle = S.bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = 'rgba(255,255,255,.07)'; g.beginPath(); g.arc(w * .76, h * .52, 250 + Math.sin(t) * 6, 0, 7); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.06)'; g.beginPath(); g.arc(w * .76, h * .52, 180, 0, 7); g.fill();
+  // efecto de la temporada
+  for (let k = 0; k < 26; k++) {
+    const px = (k * 157 + Math.sin(t * .7 + k) * 30) % w, py = ((k * 83 + t * (40 + k % 5 * 12)) % (h + 60)) - 30;
+    g.globalAlpha = .55; g.fillStyle = S.fx === 'snow' ? '#F1ECE2' : S.fx === 'hearts' ? '#F28AA8' : '#F2D27A';
+    if (S.fx === 'snow') { g.beginPath(); g.arc(px, py, 3 + k % 4, 0, 7); g.fill(); }
+    else if (S.fx === 'hearts') { heartP(g, px, py, 14 + k % 3 * 6); g.fill(); }
+    else { g.save(); g.translate(px, py); g.rotate(t + k); g.beginPath(); g.ellipse(0, 0, 9, 4, 0, 0, 7); g.fill(); g.restore(); }
+  }
+  g.globalAlpha = 1;
+  const inA = ez(f * 5), out = cl((1 - f) * 10), A = Math.min(inA, out);
+  // producto
+  const ps = 330 * pop(f * 3.2) * (.96 + Math.sin(t * 1.6) * .02);
+  g.globalAlpha = out; art(g, S.art, w * .76, h * .52 + Math.sin(t * 1.6) * 6, ps); g.globalAlpha = 1;
+  // textos
+  g.globalAlpha = A;
+  g.fillStyle = '#F2D27A'; g.fillRect(58, 110, 46, 6); tx(g, S.tag, 116, 120, `800 30px ${HS}`, '#F2D27A');
+  tx(g, S.h[0], 54 - (1 - inA) * 60, 218, `900 96px ${HS}`, P); tx(g, S.h[1], 54 - (1 - ez(f * 5 - .15)) * 80, 304, `900 96px ${HS}`, P);
+  tx(g, S.s, 58, 356, `30px ${BT}`, 'rgba(241,236,226,.86)');
+  // precio tipo sticker
+  const pk = pop(f * 4 - .9); if (pk > 0) { g.save(); g.translate(w * .63, h * .2); g.rotate(-.18); g.scale(pk, pk); g.fillStyle = '#F2D27A'; star(g, 0, 0, 86); g.fill(); tx(g, S.price, 0, 12, `900 ${S.price.length > 7 ? 26 : 38}px ${HS}`, T, 'center'); g.restore(); }
+  // botón WhatsApp
+  const bp = 1 + Math.sin(t * 5) * .03 * cl(f * 4 - 1.5);
+  g.save(); g.translate(58, 420); g.scale(bp, bp); rr(g, 0, 0, 330, 66, 33); g.fillStyle = '#25A35A'; g.fill();
+  g.strokeStyle = P; g.lineWidth = 5; g.beginPath(); g.arc(42, 33, 15, 0, 7); g.stroke(); tx(g, 'Pide por WhatsApp', 72, 43, `800 30px ${HS}`, P); g.restore();
+  g.globalAlpha = 1;
+  // marca y barra de historias
+  tx(g, B.brand, 58, 70, `900 34px ${HS}`, P); if (B.sub) tx(g, B.sub, 58 + g.measureText(B.brand).width + 14, 70, `600 20px ${BT}`, 'rgba(241,236,226,.7)');
+  for (let k = 0; k < 3; k++) { const x0 = w - 330 + k * 98; g.fillStyle = 'rgba(241,236,226,.3)'; g.fillRect(x0, 46, 88, 6); g.fillStyle = P; g.fillRect(x0, 46, 88 * (k < i ? 1 : k === i ? f : 0), 6); }
 }
+// ---- 2 · página web en el computador ----
+function webDraw(g, w, h, t, lt = 99) {
+  lt = Math.max(0, lt || 0);
+  const B = BR.web, L = 16, u = lt % L;
+  const sc = ez((u - 2.2) / 2.2) * (1 - ez((u - 14) / 1.6)) * 330;
+  g.fillStyle = '#FBF8F2'; g.fillRect(0, 0, w, h);
+  g.save(); g.translate(0, 96 - sc);
+  // portada
+  tx(g, B.h[0], 48, 96, `900 64px ${HS}`, T); tx(g, B.h[1], 48, 160, `900 64px ${HS}`, B.col === '#C8281C' ? R : B.col);
+  tx(g, B.s, 50, 206, `22px ${BT}`, '#5A534B');
+  rr(g, 48, 236, 280, 56, 28); g.fillStyle = '#25A35A'; g.fill(); tx(g, 'Pedir por WhatsApp', 188, 272, `800 24px ${HS}`, P, 'center');
+  tx(g, 'Domicilios en toda la ciudad', 352, 272, `italic 18px ${BT}`, '#8E8478');
+  g.fillStyle = '#EFE6D6'; rr(g, 620, 20, 360, 290, 18); g.fill(); art(g, B.art, 800, 168, 230);
+  // productos
+  tx(g, 'Lo más pedido', 48, 380, `900 40px ${HS}`, T);
+  B.items.forEach(([k, n, p], i) => {
+    const x = 48 + i * 236, y = 404;
+    g.fillStyle = '#fff'; rr(g, x, y, 216, 270, 14); g.fill(); g.strokeStyle = '#E6DCCB'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#F3ECDF'; rr(g, x + 10, y + 10, 196, 140, 10); g.fill(); art(g, k, x + 108, y + 82, 110);
+    tx(g, n, x + 16, y + 184, `700 21px ${BT}`, T); tx(g, money(p), x + 16, y + 214, `900 28px ${HS}`, B.col === '#C8281C' ? R : B.col);
+    const hot = i === 1 && u > 6.4 && u < 8.6; rr(g, x + 16, y + 228, 184, 30, 15); g.fillStyle = hot ? '#1E8A4B' : '#25A35A'; g.fill(); tx(g, 'Pedir', x + 108, y + 250, `800 18px ${HS}`, P, 'center');
+  });
+  g.restore();
+  // barra del navegador y menú del sitio
+  g.fillStyle = '#2A252C'; g.fillRect(0, 0, w, 40); ['#E2493A', '#F2B33D', '#3FB36A'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(22 + i * 22, 20, 7, 0, 7); g.fill(); });
+  g.fillStyle = '#433C45'; rr(g, 110, 9, 420, 22, 11); g.fill(); tx(g, B.url, 126, 26, `15px ${BT}`, '#CFC6B6');
+  g.fillStyle = B.col; g.fillRect(0, 40, w, 56); tx(g, B.brand, 40, 80, `900 32px ${HS}`, P);
+  if (B.sub) tx(g, B.sub.toUpperCase(), 40 + g.measureText(B.brand).width + 12, 80, `700 16px ${HS}`, B.acc);
+  ['Inicio', 'Productos', 'Domicilios', 'Contacto'].forEach((m, i) => tx(g, m, w - 470 + i * 112, 76, `600 18px ${BT}`, 'rgba(241,236,226,.9)'));
+  // cursor que va a "Pedir"
+  const cx0 = 700, cy0 = 520, cx1 = 48 + 236 + 108, cy1 = 404 + 243 + 96 - 330;
+  const m = ez((u - 5) / 1.4), cx = lerp(cx0, cx1, m) + Math.sin(t * 1.3) * 3 * (1 - m), cy = lerp(cy0, cy1, m);
+  if (u > 8.7 && u < 9.3) { g.strokeStyle = 'rgba(37,163,90,.7)'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, 10 + (u - 8.7) * 70, 0, 7); g.stroke(); }
+  g.fillStyle = T; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 5, cy + 30); g.lineTo(cx + 12, cy + 21); g.lineTo(cx + 24, cy + 21); g.closePath(); g.fill(); g.stroke();
+  // chat de WhatsApp
+  const c = ez((u - 9.2) / .6) * (1 - ez((u - 14.2) / .5));
+  if (c > 0) {
+    const bx = w - 420, by = h - 320 * c;
+    g.save(); g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 30; g.fillStyle = '#EDE5DA'; rr(g, bx, by, 390, 300, 18); g.fill(); g.restore();
+    g.fillStyle = '#1E7A47'; rr(g, bx, by, 390, 62, 18); g.fill(); g.fillRect(bx, by + 40, 390, 22);
+    g.fillStyle = P; g.beginPath(); g.arc(bx + 34, by + 31, 18, 0, 7); g.fill(); tx(g, B.brand, bx + 62, by + 30, `900 20px ${HS}`, P); tx(g, 'en línea', bx + 62, by + 50, `15px ${BT}`, 'rgba(241,236,226,.8)');
+    const q = B.q.slice(0, Math.floor(cl((u - 9.8) / 1.1) * B.q.length));
+    if (q) { g.font = `18px ${BT}`; const qw = Math.min(330, g.measureText(q).width + 28); g.fillStyle = '#D6F5C9'; rr(g, bx + 380 - qw, by + 84, qw, 46, 12); g.fill(); tx(g, q, bx + 366, by + 113, `18px ${BT}`, T, 'right'); }
+    if (u > 11.1 && u < 12.1) for (let k = 0; k < 3; k++) { g.fillStyle = '#8E8478'; g.beginPath(); g.arc(bx + 36 + k * 16, by + 168 + Math.sin(t * 9 + k) * 3, 5, 0, 7); g.fill(); }
+    if (u > 12.1) { const a = ez((u - 12.1) / .4); g.globalAlpha = a; g.font = `18px ${BT}`; const aw = g.measureText(B.a).width + 28; g.fillStyle = '#fff'; rr(g, bx + 14, by + 146, aw, 46, 12); g.fill(); tx(g, B.a, bx + 28, by + 175, `18px ${BT}`, T); g.globalAlpha = 1; }
+  }
+  // botón flotante de WhatsApp
+  const fp = 1 + Math.sin(t * 3) * .05; g.save(); g.translate(w - 48, h - 48); g.scale(fp, fp); g.fillStyle = '#25A35A'; g.beginPath(); g.arc(0, 0, 28, 0, 7); g.fill(); g.strokeStyle = P; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.stroke(); g.restore();
+}
+// ---- 3 · letrero de la marca: se dibuja de boceto a logo final ----
+function logoDraw(g, w, h, t, lt = 99) {
+  lt = Math.max(0, lt || 0);
+  const B = BR.logo, u = lt % 14, cx = w / 2, cy = h / 2, R0 = w / 2 - 6;
+  g.clearRect(0, 0, w, h);
+  const sk = ez(u / 1.4), fil = ez((u - 1.6) / 1.2), t1 = ez((u - 2.8) / .6), t2 = ez((u - 3.3) / .6), un = ez((u - 4) / .8), ic = pop((u - 4.8) / .7);
+  // boceto a lápiz
+  if (fil < 1) {
+    g.globalAlpha = 1 - fil; g.strokeStyle = '#6E6870'; g.lineWidth = 3; g.setLineDash([10, 8]);
+    g.beginPath(); g.arc(cx, cy, R0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sk); g.stroke();
+    g.beginPath(); g.moveTo(cx - R0 * sk, cy); g.lineTo(cx + R0 * sk, cy); g.moveTo(cx, cy - R0 * sk); g.lineTo(cx, cy + R0 * sk); g.stroke();
+    g.beginPath(); g.arc(cx, cy, R0 * .62 * sk, 0, 7); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+  }
+  // relleno de color que sube
+  g.save(); g.beginPath(); g.arc(cx, cy, R0, 0, 7); g.clip();
+  g.fillStyle = B.col; g.fillRect(0, h - h * fil, w, h * fil);
+  g.restore();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const yo = B.icon ? 26 : 0;
+  if (B.icon && ic > 0) { g.save(); g.translate(cx, cy - 150); g.scale(ic, ic); art(g, B.icon, 0, 0, 104); g.restore(); }
+  g.globalAlpha = t1; tx(g, B.l1, cx, cy - 66 + yo + (1 - t1) * 20, `900 ${B.icon ? 80 : 92}px ${HS}`, B.ink, 'center');
+  g.globalAlpha = t2; tx(g, B.l2, cx, cy + 24 + yo + (1 - t2) * 20, `900 ${B.icon ? 110 : 100}px ${HS}`, B.ink, 'center');
+  g.globalAlpha = 1;
+  if (un > 0) { g.strokeStyle = B.ink; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); const x0 = w * .26, x1 = w * .74; g.moveTo(x0, h * .76 + yo * .4); g.bezierCurveTo(lerp(x0, x1, .3), h * .74 + yo * .4, lerp(x0, x1, .6), h * .79 + yo * .4, lerp(x0, x1, un), h * .74 + yo * .4); g.stroke(); }
+  if (B.small && un > .9) tx(g, B.small, cx, h * .86, `800 30px ${HS}`, B.ink, 'center');
+  g.textBaseline = 'alphabetic';
+  // sello de aprobado
+  const ap = pop((u - 5.6) / .5);
+  if (ap > 0 && u < 13.4) { g.save(); g.translate(w * .8, h * .2); g.rotate(-.3); g.scale(ap, ap); g.fillStyle = '#25A35A'; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill(); g.strokeStyle = P; g.lineWidth = 8; g.beginPath(); g.moveTo(-18, 0); g.lineTo(-4, 14); g.lineTo(20, -14); g.stroke(); g.restore(); }
+}
+// ---- 4 · catálogo que pasa sus páginas ----
+function catPage(g, w, h, n) {
+  const B = BR.cat, col = B.col;
+  if (n === 0) {
+    g.fillStyle = col; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.1)'; g.beginPath(); g.arc(w * .5, h * .56, w * .42, 0, 7); g.fill();
+    tx(g, B.brand, 34, 70, `900 40px ${HS}`, P); tx(g, B.title.toUpperCase(), 34, 170, `900 92px ${HS}`, P); tx(g, B.season, 36, 214, `italic 28px ${BT}`, 'rgba(241,236,226,.9)');
+    art(g, B.cover, w * .5, h * .64, 250); g.fillStyle = T; g.fillRect(0, h - 64, w, 64); tx(g, 'Pide por WhatsApp', w / 2, h - 22, `800 28px ${HS}`, P, 'center');
+    return;
+  }
+  g.fillStyle = '#FBF8F2'; g.fillRect(0, 0, w, h); g.fillStyle = col; g.fillRect(0, 0, w, 74);
+  tx(g, B.brand, 28, 50, `900 34px ${HS}`, P); tx(g, n + ' / 2', w - 28, 50, `600 20px ${BT}`, 'rgba(241,236,226,.85)', 'right');
+  B.items.slice((n - 1) * 4, n * 4).forEach(([k, nm, p], i) => {
+    const x = 24 + (i % 2) * 238, y = 96 + (i >> 1) * 262;
+    g.fillStyle = '#F1E9DB'; rr(g, x, y, 222, 158, 12); g.fill(); art(g, k, x + 111, y + 80, 118);
+    tx(g, nm, x + 4, y + 192, `700 22px ${BT}`, T); tx(g, money(p), x + 4, y + 228, `900 32px ${HS}`, col);
+  });
+  g.fillStyle = '#8E8478'; g.fillRect(28, h - 40, w - 56, 2); tx(g, 'Precios en pesos colombianos', w / 2, h - 14, `italic 17px ${BT}`, '#8E8478', 'center');
+}
+const catOff = document.createElement('canvas');
+function catDraw(g, w, h, t, lt = 99) {
+  lt = Math.max(0, lt || 0);
+  const L = 3.4, u = lt % (L * 3), n = Math.floor(u / L), f = (u % L) / L, nx = (n + 1) % 3;
+  if (f < .82) catPage(g, w, h, n);
+  else {
+    const p = (f - .82) / .18; catPage(g, w, h, nx);
+    catOff.width = w; catOff.height = h; catPage(catOff.getContext('2d'), w, h, n);
+    const sw = w * Math.max(0, 1 - 2 * p);
+    if (sw > 1) { g.drawImage(catOff, 0, 0, w, h, 0, 0, sw, h); const gr = g.createLinearGradient(sw - 60, 0, sw, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = gr; g.fillRect(sw - 60, 0, 60, h); }
+    const gr2 = g.createLinearGradient(0, 0, 70, 0); gr2.addColorStop(0, 'rgba(0,0,0,' + (.3 * Math.sin(p * Math.PI)) + ')'); gr2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr2; g.fillRect(0, 0, 70, h);
+  }
+}
+// ---- 5 · pizarra del plan ----
+function boardDraw(g, w, h, t, lt = 99) {
+  lt = Math.max(0, lt || 0);
+  const B = BR.board, u = lt % 13;
+  g.fillStyle = '#FBF9F4'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(0,0,0,.03)'; for (let i = 0; i < 6; i++) g.fillRect(0, i * 128 + 60, w, 2);
+  tx(g, 'PLAN DE 90 DÍAS', 50, 92, `900 72px ${HS}`, T); tx(g, B.client, 52, 132, `italic 28px ${BT}`, R);
+  const cols = ['#F2D27A', '#F5B8C4', '#BFE0F0'];
+  B.notes.forEach(([ttl, its], i) => {
+    const s = pop((u - i * .5) / .6); if (s <= 0) return;
+    const x = 50 + i * 316, y = 168;
+    g.save(); g.translate(x + 140, y + 110); g.rotate([-.03, .02, -.015][i]); g.scale(s, s);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(-134, -100, 280, 220); g.fillStyle = cols[i]; g.fillRect(-140, -110, 280, 220);
+    tx(g, (i + 1) + ' · ' + ttl, -116, -62, `900 34px ${HS}`, T);
+    its.forEach((it, j) => { const on = u > 2 + i * 1.3 + j * .55; tx(g, it, -78, -6 + j * 54, `24px ${BT}`, T);
+      g.strokeStyle = on ? R : 'rgba(22,20,18,.4)'; g.lineWidth = 5; g.strokeRect(-116, -30 + j * 54, 26, 26);
+      if (on) { const c = ez((u - 2 - i * 1.3 - j * .55) / .3); g.beginPath(); g.moveTo(-112, -18 + j * 54); g.lineTo(lerp(-112, -102, c), lerp(-18, -6, c) + j * 54); if (c > .5) g.lineTo(lerp(-102, -84, (c - .5) * 2), lerp(-6, -38, (c - .5) * 2) + j * 54); g.stroke(); } });
+    g.restore();
+  });
+  // gráfica de crecimiento
+  const gx = 70, gy = h - 50, gw = w - 160, gh = 190;
+  g.strokeStyle = T; g.lineWidth = 4; g.beginPath(); g.moveTo(gx, gy - gh); g.lineTo(gx, gy); g.lineTo(gx + gw, gy); g.stroke();
+  tx(g, 'Mensajes por WhatsApp', gx + 14, gy - gh + 8, `italic 24px ${BT}`, '#5A534B');
+  const pts = [[0, .12], [.15, .18], [.3, .16], [.45, .32], [.6, .4], [.75, .62], [.9, .8], [1, .92]];
+  const p = ez((u - 6.4) / 2.6), segs = pts.length - 1, upto = p * segs;
+  g.strokeStyle = R; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(gx + pts[0][0] * gw, gy - pts[0][1] * gh);
+  let ex = gx, ey = gy;
+  for (let i = 1; i <= segs; i++) { if (i - 1 > upto) break; const k = cl(upto - (i - 1)); ex = gx + lerp(pts[i - 1][0], pts[i][0], k) * gw; ey = gy - lerp(pts[i - 1][1], pts[i][1], k) * gh; g.lineTo(ex, ey); }
+  g.stroke();
+  if (p > .99) { const r = ez((u - 9.1) / .6); g.strokeStyle = '#25A35A'; g.lineWidth = 6; g.beginPath(); g.ellipse(ex, ey, 40, 30, 0, -1, -1 + Math.PI * 2 * r); g.stroke(); }
+  // marcador
+  g.save(); g.translate(ex + 16, ey - 40); g.rotate(.7); g.fillStyle = T; rr(g, -10, -60, 20, 70, 5); g.fill(); g.fillStyle = R; g.fillRect(-10, -60, 20, 16); g.restore();
+}
+// ---- 6 · perfil en el celular ----
+const numF = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+function phoneDraw(g, w, h, t, lt = 99) {
+  lt = Math.max(0, lt || 0);
+  const B = BR.phone, u = lt % 10, col = B.col;
+  g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, w, h);
+  tx(g, '8:42', 22, 30, `700 18px ${BT}`, T); g.fillStyle = T; g.fillRect(w - 60, 18, 30, 12); g.fillRect(w - 28, 21, 3, 6);
+  tx(g, B.handle, 22, 72, `800 22px ${BT}`, T);
+  // avatar con anillo de historia
+  const ax = 62, ay = 136; const ring = g.createLinearGradient(ax - 44, ay - 44, ax + 44, ay + 44); ring.addColorStop(0, '#F2B33D'); ring.addColorStop(1, '#C2456E');
+  g.fillStyle = ring; g.beginPath(); g.arc(ax, ay, 46, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(ax, ay, 41, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(ax, ay, 37, 0, 7); g.fill();
+  if (B.av === 'cross') { g.fillStyle = P; rr(g, ax - 7, ay - 22, 14, 44, 2); g.fill(); rr(g, ax - 22, ay - 7, 44, 14, 2); g.fill(); } else tx(g, B.av, ax, ay + 11, `900 32px ${HS}`, P, 'center');
+  const fol = B.f0 + Math.floor(ez(u / 7) * 28);
+  [[B.posts, 'publicaciones'], [fol, 'seguidores'], [312, 'seguidos']].forEach(([n, l], i) => { const x = 150 + i * 72; tx(g, numF(n), x, 132, `800 21px ${BT}`, T, 'center'); tx(g, l, x, 154, `12px ${BT}`, '#5A534B', 'center'); });
+  tx(g, B.name, 22, 214, `800 19px ${BT}`, T); B.bio.forEach((b, i) => tx(g, b, 22, 238 + i * 21, `15px ${BT}`, '#3A3430'));
+  rr(g, 22, 278, (w - 54) / 2, 36, 8); g.fillStyle = col; g.fill(); tx(g, 'Seguir', 22 + (w - 54) / 4, 302, `700 16px ${BT}`, P, 'center');
+  rr(g, 32 + (w - 54) / 2, 278, (w - 54) / 2, 36, 8); g.fillStyle = '#EFEFEF'; g.fill(); tx(g, 'Mensaje', 32 + (w - 54) * .75, 302, `700 16px ${BT}`, T, 'center');
+  ['Promos', 'Domicilio', 'Nuevo', 'Tips'].forEach((l, i) => { const x = 46 + i * 84; g.strokeStyle = '#DDD'; g.lineWidth = 2; g.beginPath(); g.arc(x, 358, 26, 0, 7); g.stroke(); g.fillStyle = '#F4EFE7'; g.beginPath(); g.arc(x, 358, 22, 0, 7); g.fill(); art(g, B.tiles[i + 2], x, 358, 30); tx(g, l, x, 402, `12px ${BT}`, T, 'center'); });
+  // cuadrícula de publicaciones
+  const s = (w - 4) / 3, top = 420, scr = ez((u - 1) / 6) * 120;
+  g.save(); g.beginPath(); g.rect(0, top, w, h - top); g.clip();
+  const bgs = ['#F3E3D3', '#E8F1EA', '#FBE7EC', '#E5EEF6', '#FFF3D6', '#EFE6DA'];
+  for (let i = 0; i < 15; i++) { const x = (i % 3) * (s + 2), y = top + Math.floor(i / 3) * (s + 2) - scr; g.fillStyle = bgs[i % 6]; g.fillRect(x, y, s, s); art(g, B.tiles[i % 12], x + s / 2, y + s / 2, s * .55); if (i % 4 === 1) { g.fillStyle = col; g.fillRect(x + s - 26, y + 8, 18, 18); } }
+  g.restore();
+  // corazones
+  for (let k = 0; k < 4; k++) { const ph = ((t * .9 + k * .27) % 1), x = w - 50 - Math.sin(ph * 6 + k) * 14, y = h - 40 - ph * 260; g.globalAlpha = (1 - ph) * .9; g.fillStyle = '#E2493A'; heartP(g, x, y, 26); g.fill(); }
+  g.globalAlpha = 1;
+  // notificaciones
+  const nt = (a, b, l1, l2) => { const q = u < a ? 0 : u < a + .35 ? (u - a) / .35 : u < b ? 1 : u < b + .35 ? 1 - (u - b) / .35 : 0; if (q <= 0) return; const y = 10 - (1 - ez(q)) * 90;
+    g.save(); g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 16; g.fillStyle = 'rgba(28,26,30,.96)'; rr(g, 12, y, w - 24, 76, 16); g.fill(); g.restore();
+    g.fillStyle = col; g.beginPath(); g.arc(44, y + 38, 18, 0, 7); g.fill(); tx(g, l1, 72, y + 32, `800 16px ${BT}`, P); tx(g, l2, 72, y + 56, `15px ${BT}`, 'rgba(241,236,226,.85)'); };
+  nt(1.2, 3.4, 'Nuevo seguidor', 'Empezó a seguirte hace un momento');
+  nt(4.6, 8.6, 'Nuevo mensaje', B.dm);
+}
+
 function swDraw(col) { return (g, w, h) => { g.fillStyle = col; g.fillRect(0, 0, w, h); }; }
 function aaDraw(g, w, h) {
   g.fillStyle = '#FAF7F1'; g.fillRect(0, 0, w, h); g.fillStyle = T; g.font = `900 130px ${HS}`; g.textAlign = 'center'; g.fillText('Aa', w / 2, 150);
   g.fillStyle = '#8E8478'; g.fillRect(40, 190, 170, 10); g.fillRect(40, 214, 120, 10);
 }
-function tvDraw(g, w, h, t) {
-  const slides = [['TEMPORADA', 'Diciembre en tu negocio'], ['LANZAMIENTO', 'Lo nuevo de tu marca'], ['TU CAMPAÑA', 'En redes, en el local y en WhatsApp']];
-  const L = 5, i = Math.floor(t / L) % 3, f = (t % L) / L;
-  g.fillStyle = i === 1 ? T : R; g.fillRect(0, 0, w, h);
-  const a = cl(f * 6), b = cl((1 - f) * 8);
-  g.globalAlpha = Math.min(a, b);
-  g.fillStyle = P; g.textAlign = 'left'; g.font = `900 86px ${HS}`; g.fillText(slides[i][0], 40 + (1 - a) * 30, 130);
-  g.font = `30px ${BT}`; g.fillText(slides[i][1], 42, 180);
-  if (i === 0) for (let k = 0; k < 4; k++) { const bh = (18 + k * 16) * ease(cl(f * 2.4 - k * .15)); g.fillStyle = k === 3 ? OC : P; g.fillRect(w - 190 + k * 40, 262 - bh, 28, bh); }
-  if (i === 1) for (let k = 0; k < 18; k++) { const x = (k * 137) % w, y = ((k * 71 + t * 90) % (h + 40)) - 20; g.fillStyle = [R, OC, P][k % 3]; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
-  if (i === 2) { g.strokeStyle = P; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(44, 220); g.lineTo(44 + 400 * ease(cl(f * 1.6)), 214); g.stroke(); }
-  g.globalAlpha = 1;
-  g.fillStyle = 'rgba(241,236,226,.35)'; g.fillRect(40, h - 30, w - 80, 6); g.fillStyle = P; g.fillRect(40, h - 30, (w - 80) * f, 6);
-}
-function webDraw(g, w, h, t) {
-  const off = (Math.sin(t * .4) * .5 + .5) * 260;
-  g.fillStyle = '#F7F3EA'; g.fillRect(0, 0, w, h);
-  g.save(); g.translate(0, -off + 52);
-  g.fillStyle = T; g.font = `900 46px ${HS}`; g.textAlign = 'left'; g.fillText('Lo mejor del barrio,', 30, 64); g.fillText('ahora en internet.', 30, 112);
-  g.fillStyle = '#8E8478'; g.fillRect(30, 132, 260, 10); g.fillRect(30, 152, 210, 10);
-  const pulse = 1 + Math.sin(t * 4) * .04;
-  g.save(); g.translate(100, 200); g.scale(pulse, pulse); g.fillStyle = R; rr(g, -70, -22, 140, 44, 6); g.fill(); g.fillStyle = P; g.font = `20px ${BT}`; g.textAlign = 'center'; g.fillText('Escríbenos', 0, 7); g.restore();
-  g.fillStyle = '#E2D6C4'; g.fillRect(330, 30, 150, 170); g.fillStyle = RC; g.beginPath(); g.arc(405, 105, 44, 0, 7); g.fill();
-  const cols = [R, OC, '#8E8478', RC, T, OC];
-  for (let i = 0; i < 6; i++) { const x = 30 + (i % 3) * 152, y = 260 + Math.floor(i / 3) * 170; g.fillStyle = cols[i]; g.fillRect(x, y, 138, 110); g.fillStyle = T; g.fillRect(x, y + 122, 96, 10); g.fillStyle = '#8E8478'; g.fillRect(x, y + 140, 60, 8); }
-  g.restore();
-  g.fillStyle = R; g.fillRect(0, 0, w, 52); g.fillStyle = P; g.font = `800 26px ${HS}`; g.textAlign = 'left'; g.fillText('TU NEGOCIO', 24, 35);
-  for (let i = 0; i < 3; i++) { g.fillRect(w - 140 + i * 40, 22, 28, 6); }
-  const cx = 100 + Math.sin(t * .9) * 160, cy = 220 - off + 52 + Math.cos(t * .7) * 40;
-  g.fillStyle = T; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + 4, cy + 24); g.lineTo(cx + 10, cy + 17); g.lineTo(cx + 19, cy + 17); g.closePath(); g.fill();
-}
-function phoneDraw(g, w, h, t) {
-  g.fillStyle = '#FAF7F1'; g.fillRect(0, 0, w, h);
-  g.fillStyle = T; g.font = `600 18px ${BT}`; g.textAlign = 'left'; g.fillText('8:42', 22, 30);
-  g.fillStyle = R; g.beginPath(); g.arc(62, 92, 38, 0, 7); g.fill(); g.fillStyle = P; g.font = `900 30px ${HS}`; g.textAlign = 'center'; g.fillText('TN', 62, 103);
-  g.fillStyle = T; g.textAlign = 'left'; g.font = `800 26px ${HS}`; g.fillText('Tu Negocio', 116, 86); g.fillStyle = '#8E8478'; g.font = `16px ${BT}`; g.fillText('Bogotá, Colombia', 116, 110);
-  g.fillStyle = R; rr(g, 22, 146, w - 44, 42, 8); g.fill(); g.fillStyle = P; g.font = `18px ${BT}`; g.textAlign = 'center'; g.fillText('Enviar mensaje', w / 2, 173);
-  const cols = [R, OC, T, '#E2D6C4', RC, '#8E8478', '#F2D27A', R, '#E2D6C4', OC, T, RC];
-  const s = (w - 44 - 8) / 3, off = (t * 14) % (s + 4) * 0;
-  g.save(); g.beginPath(); g.rect(0, 204, w, h - 204); g.clip();
-  const scroll = (t * 10) % ((s + 4) * 4);
-  for (let i = 0; i < 18; i++) {
-    const x = 22 + (i % 3) * (s + 4), y = 206 + Math.floor(i / 3) * (s + 4) - scroll;
-    g.fillStyle = cols[i % cols.length]; g.fillRect(x, y, s, s);
-    if (i % 3 === 1) { g.fillStyle = P; g.beginPath(); g.moveTo(x + s * .4, y + s * .32); g.lineTo(x + s * .4, y + s * .68); g.lineTo(x + s * .68, y + s * .5); g.fill(); }
-  }
-  g.restore();
-  for (let k = 0; k < 3; k++) {
-    const ph = ((t + k * 1.3) % 4) / 4, x = 60 + k * 70, y = h - 60 - ph * 220;
-    g.globalAlpha = 1 - ph; g.fillStyle = RC; g.font = `34px ${BT}`; g.fillText('♥', x, y); g.globalAlpha = 1;
-  }
-  const n = (t % 7) / 7, a = n < .1 ? n / .1 : n < .6 ? 1 : n < .7 ? 1 - (n - .6) / .1 : 0;
-  if (a > 0) {
-    g.globalAlpha = a; g.fillStyle = T; rr(g, 14, 10 + (1 - a) * -60, w - 28, 74, 14); g.fill();
-    g.fillStyle = P; g.textAlign = 'left'; g.font = `800 18px ${HS}`; g.fillText('NUEVO MENSAJE', 30, 38 + (1 - a) * -60); g.font = `17px ${BT}`; g.fillText('¿Me mandas el catálogo?', 30, 64 + (1 - a) * -60); g.globalAlpha = 1;
-  }
-}
 const TILDE_P = new Path2D('M6 50 C30 38 62 21 104 4 C111 1 119 6 114 12 C96 25 58 45 20 58 C11 62 1 56 6 50 Z');
-function boardDraw(g, w, h, t) {
-  g.fillStyle = '#FBF9F4'; g.fillRect(0, 0, w, h);
-  g.fillStyle = T; g.font = `900 58px ${HS}`; g.textAlign = 'left'; g.fillText('PLAN', 34, 72);
-  const L = 9, f = (t % L) / L;
-  const items = [210, 170, 190];
-  items.forEach((len, i) => {
-    const y = 120 + i * 50, on = f > .12 + i * .14;
-    g.fillStyle = on ? R : '#CFC6B6'; g.save(); g.translate(32, y - 12); g.scale(.36, .36); g.fill(TILDE_P); g.restore();
-    g.fillStyle = 'rgba(22,20,18,.7)'; g.fillRect(90, y - 6, len, 9);
-  });
-  const p = ease(cl((f - .5) / .35)), pts = [[40, 360], [140, 320], [220, 334], [330, 262], [420, 230]];
-  g.strokeStyle = R; g.lineWidth = 8; g.beginPath(); g.moveTo(...pts[0]);
-  const segs = pts.length - 1, upto = p * segs;
-  for (let i = 1; i <= segs; i++) { if (i - 1 > upto) break; const k = cl(upto - (i - 1)); g.lineTo(lerp(pts[i - 1][0], pts[i][0], k), lerp(pts[i - 1][1], pts[i][1], k)); }
-  g.stroke();
-  if (p > .98) { g.beginPath(); g.moveTo(394, 226); g.lineTo(424, 228); g.lineTo(416, 256); g.stroke(); }
-  g.fillStyle = '#F2D27A'; g.save(); g.translate(400, 80); g.rotate(.06); g.fillRect(-46, -46, 92, 92); g.restore();
-}
 function posDraw(g, w, h, t) {
   g.fillStyle = '#CFD8D2'; g.fillRect(0, 0, w, h);
   const f = (t % 7) / 7; g.fillStyle = T; g.textAlign = 'center';
@@ -1057,14 +1284,14 @@ box(3.45, .07, .82, std('#C98C5A'), 0, 1.035, -3.6, room);
 box(3.3, .05, .02, std(R), 0, .86, -3.24, room);
 const interactive = [];
 // pantalla (campañas)
-const tvT = tex(512, 288, (g, w, h) => tvDraw(g, w, h, 0));
+const tvT = tex(1024, 576, (g, w, h) => tvDraw(g, w, h, 0));
 box(1.42, .84, .06, std(T, { roughness: .4 }), -2.0, 2.15, -5.96, room);
 const tv = plane(1.32, .74, basic({ map: tvT }), -2.0, 2.15, -5.925, room); tv.userData.stop = 1; interactive.push(tv);
 box(.08, .3, .08, std('#6E6870'), -2.0, 2.7, -5.97, room);
 // letrero de la marca, colores y tipografía
 const logoT = tex(512, 512, logoDraw);
 const logo = new THREE.Mesh(new THREE.CircleGeometry(.44, 48), basic({ map: logoT, transparent: true })); logo.position.set(.05, 2.2, -5.95); room.add(logo); logo.userData.stop = 3; interactive.push(logo);
-[R, T, OC].forEach((c, i) => plane(.2, .2, std(c), .75, 2.5 - i * .27, -5.97, room));
+BR.logo.sw.forEach((c, i) => plane(.2, .2, std(c), .75, 2.5 - i * .27, -5.97, room));
 const aaT = tex(256, 256, aaDraw);
 const aa = plane(.42, .42, std('#ffffff', { map: aaT }), 1.2, 2.32, -5.96, room); aa.rotation.z = -.08;
 // estantes
@@ -1099,13 +1326,13 @@ const pend = [];
 // luz cálida de relleno: ilumina techo y paredes para que el local no se vea gris al entrar
 const fill = new THREE.PointLight('#FFD9A8', 0, 8, 1.6); fill.position.set(0, 2.7, -2.6); room.add(fill);
 // computador (web)
-const webT = tex(512, 320, (g, w, h) => webDraw(g, w, h, 0));
+const webT = tex(1024, 640, (g, w, h) => webDraw(g, w, h, 0));
 box(.82, .54, .04, std('#2A252C', { roughness: .4 }), -.85, 1.43, -3.66, room);
 const web = plane(.76, .475, basic({ map: webT }), -.85, 1.44, -3.637, room); web.userData.stop = 2; interactive.push(web);
 box(.06, .26, .05, std('#9A9AA2', { metalness: .5, roughness: .4 }), -.85, 1.13, -3.7, room);
 box(.3, .02, .2, std('#9A9AA2', { metalness: .5, roughness: .4 }), -.85, 1.075, -3.68, room);
 // catálogo en atril
-const catT = tex(256, 320, catDraw);
+const catT = tex(512, 640, catDraw);
 const cat = plane(.32, .4, basic({ map: catT }), .2, 1.275, -3.53, room); cat.rotation.x = -.16; cat.userData.stop = 4; interactive.push(cat);
 const catBack = plane(.32, .4, std('#D9CFBF'), .2, 1.27, -3.67, room); catBack.rotation.x = .16;
 // datáfono
@@ -1114,7 +1341,7 @@ box(.13, .05, .2, std('#2A252C', { roughness: .4 }), .72, 1.095, -3.55, room);
 const pos = plane(.1, .05, basic({ map: posT }), .72, 1.123, -3.6, room); pos.rotation.x = -1.2;
 { const p = potPlant(-1.48, -3.62, .42); p.position.y = 1.07; scene.remove(p); room.add(p); }
 // aro de luz con el celular (redes)
-const phT = tex(320, 640, (g, w, h) => phoneDraw(g, w, h, 0));
+const phT = tex(336, 720, (g, w, h) => phoneDraw(g, w, h, 0));
 let phone;
 {
   const rg = new THREE.Group(); rg.position.set(1.2, 1.07, -3.56); room.add(rg);
@@ -1133,7 +1360,7 @@ let phone;
   rg.rotation.y = -.12;
 }
 // pizarra (consultoría)
-const boardT = tex(512, 384, (g, w, h) => boardDraw(g, w, h, 0));
+const boardT = tex(1024, 768, (g, w, h) => boardDraw(g, w, h, 0));
 box(.05, 1.12, 1.46, std(T), 2.97, 1.95, -4.2, room);
 const board = plane(1.36, 1.02, basic({ map: boardT }), 2.94, 1.95, -4.2, room); board.rotation.y = -Math.PI / 2; board.userData.stop = 5; interactive.push(board);
 // estantería de productos en la pared izquierda (antes estaba vacía)
@@ -1691,7 +1918,7 @@ const signFront = signMesh.material[4];
 const NEON = [[0, .07, 1], [.07, .2, 0], [.2, .25, 1], [.25, .42, 0], [.42, .5, 1], [.5, .58, 0]];
 function neon(s) { for (const [a, b, v] of NEON) if (s >= a && s < b) return v; return 1; }
 new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(sec);
-const dyn = [[tvT, tvDraw], [webT, webDraw], [phT, phoneDraw], [boardT, boardDraw], [posT, posDraw]];
+const dyn = [[tvT, tvDraw, 1], [webT, webDraw, 2], [logoT, logoDraw, 3], [catT, catDraw, 4], [boardT, boardDraw, 5], [phT, phoneDraw, 6], [posT, posDraw, 0]];
 const proj = V(0, 0, 0);
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1737,7 +1964,12 @@ function frame(now) {
   if (keeper.userData.glb) glbAnim(keeper.userData, (t % 8) < 2.2 ? 'Wave' : 'Idle');
   else { pose(keeper, 0, 0, t); if ((t % 8) < 1.8) { const u = keeper.userData; u.AR.sh.rotation.z = 2.55; u.AR.sh.rotation.x = -.2; u.AR.el.rotation.z = Math.sin(t * 11) * .45; u.AR.el.rotation.x = -.3; u.head.rotation.y = .15; } }
   // pantallas
-  if (t - texT > .05) { texT = t; dyn.forEach(([tx, dr]) => { const u = tx.userData; dr(u.g, u.w, u.h, t); tx.needsUpdate = true; }); }
+  // cada objeto arranca su animación cuando la cámara llega; los demás se refrescan despacio
+  const sNow = y > 2.5 * U ? Math.round(cl((y - 2.65 * U) / (.7 * U), 0, 6)) : -1;
+  dyn.forEach(d => { const [tt2, dr, st] = d, u = tt2.userData, act = st > 0 && st === sNow;
+    if (act) { if (d.at == null) d.at = t; } else d.at = null;
+    if (t - (d.last || 0) < (act || st === 0 ? 1 / 30 : .25)) return; d.last = t;
+    dr(u.g, u.w, u.h, t, act ? t - d.at : 99); tt2.needsUpdate = true; });
   // cámara
   const tt = camAt(y, U, a);
   spx = lerp(spx, px, .05); spy = lerp(spy, py, .05);
